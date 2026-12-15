@@ -248,7 +248,7 @@ void LibraryGrid::RefreshLabels(bool keepPosition)
     for (const auto &game : games)
     {
         for (UiFontHandle font : {titleFont, titleBold, r.captionFont})
-            m_ui->EnsureGlyphsForText(font, game.rom.name + kEllipsis);
+            m_ui->EnsureGlyphsForText(font, game.title + game.details + kEllipsis);
         m_titles.push_back(Fit(titleFont, game.title, width));
         m_titlesBold.push_back(Fit(titleBold, game.title, width));
         m_details.push_back(Fit(r.captionFont, game.details, detailsWidth));

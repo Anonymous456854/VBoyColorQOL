@@ -21,6 +21,35 @@ namespace
         return text;
     }
 
+    // Match the existing TextInputPage's 128-byte limit and keep records
+    // single-line, valid UTF-8 (including pasted or externally edited names).
+    bool ValidDisplayName(const std::string &name)
+    {
+        if (name.size() > 128) return false;
+        for (size_t i = 0; i < name.size();)
+        {
+            const unsigned char first = static_cast<unsigned char>(name[i++]);
+            uint32_t cp = first;
+            int remaining = 0;
+            uint32_t minimum = 0;
+            if (first >= 0xC2 && first <= 0xDF) { cp = first & 0x1F; remaining = 1; minimum = 0x80; }
+            else if (first >= 0xE0 && first <= 0xEF) { cp = first & 0x0F; remaining = 2; minimum = 0x800; }
+            else if (first >= 0xF0 && first <= 0xF4) { cp = first & 0x07; remaining = 3; minimum = 0x10000; }
+            else if (first >= 0x80) return false;
+            while (remaining--)
+            {
+                if (i >= name.size()) return false;
+                const unsigned char next = static_cast<unsigned char>(name[i++]);
+                if ((next & 0xC0) != 0x80) return false;
+                cp = (cp << 6) | (next & 0x3F);
+            }
+            if (cp < minimum || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) ||
+                cp < 0x20 || (cp >= 0x7F && cp <= 0x9F) || cp == 0x2028 || cp == 0x2029)
+                return false;
+        }
+        return true;
+    }
+
     // Where the thumbnails are kept: one file, so the ROMs folder isn't
     // searched once per game (slow through Android's folder access).
     constexpr const char *kArchiveName = "library.thumbs";
@@ -495,6 +524,7 @@ void ThumbnailLibrary::LoadMetadata()
     // Region extension records are comments to the public beta's reader.
     // Apply them after legacy rows so the file can be read in either order.
     std::unordered_map<std::string, Region> regions;
+    std::unordered_map<std::string, std::string> displayNames;
     for (size_t begin = 0; begin < content.size();)
     {
         size_t end = content.find('\n', begin);
@@ -511,6 +541,17 @@ void ThumbnailLibrary::LoadMetadata()
                 m_metadataReadFailed = true;
             else
                 regions[id] = label == "US" ? Region::US : Region::JP;
+            continue;
+        }
+        if (row.compare(0, 7, "# name\t") == 0)
+        {
+            const size_t split = row.find('\t', 7);
+            const std::string id = row.substr(7, split == std::string::npos ? split : split - 7);
+            const std::string name = split == std::string::npos ? "" : row.substr(split + 1);
+            if (id.compare(0, 3, "id:") != 0 || name.empty() || !ValidDisplayName(name))
+                m_metadataReadFailed = true;
+            else
+                displayNames[id] = name;
             continue;
         }
         if (row.empty() || row[0] == '#') continue;
@@ -554,6 +595,8 @@ void ThumbnailLibrary::LoadMetadata()
     }
     for (const auto &item : regions)
         m_metadata[item.first].region = item.second;
+    for (const auto &item : displayNames)
+        m_metadata[item.first].displayName = item.second;
 }
 
 bool ThumbnailLibrary::SaveMetadata()
@@ -566,11 +609,11 @@ bool ThumbnailLibrary::SaveMetadata()
     std::vector<std::string> names;
     for (const auto &item : m_metadata) names.push_back(item.first);
     std::sort(names.begin(), names.end());
-    std::string text = "# VBoy Color portable library metadata v4: id:CRC32-size, tag, score (0..100 or blank), favorite; optional # region records\n";
+    std::string text = "# VBoy Color portable library metadata v4: id:CRC32-size, tag, score (0..100 or blank), favorite; optional # region and # name records\n";
     for (const std::string &name : names)
     {
         const Metadata &m = m_metadata.at(name);
-        if (!m.hasTagOverride && m.score < 0 && !m.favorite && m.region == Region::None) continue;
+        if (!m.hasTagOverride && m.score < 0 && !m.favorite && m.region == Region::None && m.displayName.empty()) continue;
         const char *tag = m.hasTagOverride ? TagLabel(m.tag) : "";
         text += name + "\t" + tag + "\t";
         if (m.score >= 0) text += std::to_string(m.score);
@@ -579,10 +622,19 @@ bool ThumbnailLibrary::SaveMetadata()
         text += "\n";
         if (m.region != Region::None)
             text += "# region\t" + name + "\t" + RegionLabel(m.region) + "\n";
+        if (!m.displayName.empty())
+            text += "# name\t" + name + "\t" + m.displayName + "\n";
     }
     m_metadataDirty = !m_platform->WriteRomsFile("BoxArt/metadata.tsv", false, text.data(), text.size());
     if (m_metadataDirty) std::fprintf(stderr, "[Library] Could not save BoxArt/metadata.tsv; changes remain in memory.\n");
     return !m_metadataDirty;
+}
+
+void ThumbnailLibrary::ApplyDisplayName(Game &game, const std::string &displayName)
+{
+    game.displayName = displayName;
+    game.foldedDisplayName = FoldSearch(displayName);
+    game.title = displayName.empty() ? game.defaultTitle : displayName;
 }
 
 void ThumbnailLibrary::ApplyMetadataIdentity(Game &game, const std::string &id)
@@ -596,6 +648,11 @@ void ThumbnailLibrary::ApplyMetadataIdentity(Game &game, const std::string &id)
     const Tag tag = meta.hasTagOverride ? meta.tag : game.defaultTag;
     if (game.tag != tag || game.region != meta.region || game.score != meta.score || game.favorite != meta.favorite)
         m_resort = true;
+    if (game.displayName != meta.displayName)
+    {
+        ApplyDisplayName(game, meta.displayName);
+        m_resort = true;
+    }
     game.tag = tag;
     game.region = meta.region;
     game.score = meta.score;
@@ -611,6 +668,34 @@ void ThumbnailLibrary::EnsureMetadataIdentity(const std::string &name)
     const auto rom = m_platform->ReadRomFile(game->rom.fullPath);
     if (!rom.empty())
         ApplyMetadataIdentity(*game, RomIdentity(TileColorPack::Crc32(rom.data(), rom.size()), rom.size()));
+}
+
+const ThumbnailLibrary::Game *ThumbnailLibrary::GetGame(const std::string &name) const
+{
+    for (const Game &game : m_games)
+        if (game.rom.name == name) return &game;
+    return nullptr;
+}
+
+bool ThumbnailLibrary::SetDisplayName(const std::string &name, const std::string &displayName)
+{
+    // Never write a file- or save-path rename: only metadata changes.
+    const size_t first = displayName.find_first_not_of(' ');
+    const std::string trimmed = first == std::string::npos ? "" :
+        displayName.substr(first, displayName.find_last_not_of(' ') - first + 1);
+    if (!ValidDisplayName(trimmed)) return false;
+    EnsureMetadataIdentity(name);
+    Game *game = Find(name);
+    if (!game || game->metadataId.empty()) return false;
+    const std::string id = game->metadataId;
+    const std::string custom = trimmed == game->defaultTitle ? "" : trimmed;
+    if (game->displayName == custom && !m_metadataDirty) return true;
+    m_metadata[id].displayName = custom;
+    for (Game &entry : m_games)
+        if (entry.metadataId == id) ApplyDisplayName(entry, custom);
+    SaveMetadata();
+    Sort();
+    return true; // save errors use the existing MetadataSaveFailed notice
 }
 
 void ThumbnailLibrary::SetMetadata(const std::string &name, Tag tag, Region region, int score, bool favorite, bool categoryChanged)
@@ -656,7 +741,8 @@ void ThumbnailLibrary::Sort()
 {
     const auto needle=FoldSearch(m_search);
     for (Game &game : m_games)
-        game.searchMatches=m_recentView || needle.empty() || game.searchName.find(needle)!=std::string::npos;
+        game.searchMatches=m_recentView || needle.empty() || game.searchName.find(needle)!=std::string::npos ||
+                           game.foldedDisplayName.find(needle)!=std::string::npos;
     // Build ranks once per sort instead of searching history in each comparison.
     std::unordered_map<std::string, int> recentRanks;
     if (m_recentView || m_sortMode == SortMode::Recent)
@@ -710,6 +796,9 @@ void ThumbnailLibrary::Sort()
                              if ((a.score >= 0) != (b.score >= 0)) return a.score >= 0;
                              if (a.score != b.score) return a.score > b.score;
                          }
+                         const std::string &an = a.displayName.empty() ? a.searchName : a.foldedDisplayName;
+                         const std::string &bn = b.displayName.empty() ? b.searchName : b.foldedDisplayName;
+                         if (an != bn) return an < bn;
                          return a.order < b.order;
                      });
     m_shownCount = static_cast<size_t>(std::count_if(m_games.begin(), m_games.end(),
@@ -918,7 +1007,8 @@ void ThumbnailLibrary::Rescan()
         game.searchName = FoldSearch(rom.name);
         game.defaultTag = game.tag = DefaultCategory(rom.name);
         game.order = static_cast<int>(m_games.size());
-        SplitName(rom.name, game.title, game.details);
+        SplitName(rom.name, game.defaultTitle, game.details);
+        game.title = game.defaultTitle;
         for (const char *extension : {".png", ".jpg", ".jpeg"})
         {
             const std::string file = "BoxArt/" + rom.name + extension;

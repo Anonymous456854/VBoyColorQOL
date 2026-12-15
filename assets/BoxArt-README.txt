@@ -16,13 +16,17 @@ unrated), and favorite. These are stored automatically in metadata.tsv.
 UTF-8, tab-separated metadata format:
   id:CRC32-size<TAB>category<TAB>score<TAB>favorite
   # region<TAB>id:CRC32-size<TAB>US
+  # name<TAB>id:CRC32-size<TAB>custom display name
 CRC32 is eight lowercase hexadecimal digits and size is the decimal
 ROM length in bytes. Categories: Official, Unreleased, Homebrew, Unassigned (explicit override),
 or blank (automatic category). Score: 0-100 or blank.
 Favorite: favorite or blank.
 Region: US or JP in an optional comment record, absent for None.
-Older four-field rows load as None. Old builds still read the original
-categories, scores and favorites, but may drop region records if they
+Display name: optional UTF-8 name record (max 128 bytes), absent for
+filename-derived title. Game details > Display name opens the editor;
+blank restores the default. ROM filenames and related files never change.
+Older four-field rows load as None/default. Old builds still read the original
+categories, scores and favorites, but may drop region/name records if they
 rewrite metadata. Back up before downgrading.
 Recognized titles get automatic categories; manual category choices take
 priority, including explicit Unassigned. Defaults alone write no data.

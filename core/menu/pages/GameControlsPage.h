@@ -34,6 +34,8 @@ private:
     void ChangeTag(int delta);
     void ChangeRegion(int delta);
     void ToggleFavorite();
+    void OpenNameEditor();
+    void AcceptNameText(const std::string &typed);
     void OpenScoreEditor();
     void AcceptScoreText(const std::string &typed);
     void ClearScore();
@@ -43,13 +45,16 @@ private:
     const UiMenuResources *m_res = nullptr;
     Platform *m_platform = nullptr;
     std::shared_ptr<MenuList> m_list;
-    std::shared_ptr<MenuList::Entry> m_tagEntry, m_regionEntry, m_scoreEntry, m_favoriteEntry;
+    std::shared_ptr<MenuList::Entry> m_nameEntry, m_tagEntry, m_regionEntry, m_scoreEntry, m_favoriteEntry;
     int m_tag = 0; // 0 unassigned, 1 Official, 2 Unreleased, 3 Homebrew
     int m_region = 0; // None, US, JP
     int m_score = -1; // unset or 0..100
     bool m_favorite = false;
     bool m_invalidScore = false;
     bool m_focusScoreOnReturn = false;
+    bool m_focusNameOnReturn = false;
+    bool m_invalidName = false;
+    std::string m_customName;
     std::string m_game, m_title;
     bool m_rebuild = false;
 };

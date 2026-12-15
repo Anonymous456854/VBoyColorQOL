@@ -36,6 +36,8 @@ void GameControlsPage::Open(const std::string &game, const std::string &title)
     m_rebuild = true;
     m_invalidScore = false;
     m_focusScoreOnReturn = false;
+    m_invalidName = false;
+    m_focusNameOnReturn = false;
 }
 
 void GameControlsPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float deltaSeconds)
@@ -60,19 +62,29 @@ void GameControlsPage::Rebuild()
     m_region = 0;
     m_score = -1;
     m_favorite = false;
-    if (m_res->thumbnails) m_res->thumbnails->EnsureMetadataIdentity(m_game);
+    m_customName.clear();
     if (m_res->thumbnails)
-        for (const auto &game : m_res->thumbnails->Games())
-            if (game.rom.name == m_game)
-            {
-                m_tag = static_cast<int>(game.tag);
-                m_region = static_cast<int>(game.region);
-                m_score = game.score;
-                m_favorite = game.favorite;
-                break;
-            }
+    {
+        m_res->thumbnails->EnsureMetadataIdentity(m_game);
+        // A name edit can remove this ROM from the active search results.
+        // Read its annotations by ROM identity, not the visible subset.
+        if (const auto *game = m_res->thumbnails->GetGame(m_game))
+        {
+            m_title = game->title;
+            m_customName = game->displayName;
+            m_tag = static_cast<int>(game->tag);
+            m_region = static_cast<int>(game->region);
+            m_score = game->score;
+            m_favorite = game->favorite;
+        }
+    }
 
     m_list->AddHeader("Library details");
+    m_nameEntry = m_list->AddEntry("Display name", [this](MenuItem *) { OpenNameEditor(); },
+                                  nullptr, nullptr, UiIconId::None);
+    m_nameEntry->reserveIconSpace = true;
+    m_nameEntry->opensPage = true;
+    m_nameEntry->rowHeight = 16.0f;
     m_tagEntry = m_list->AddEntry("Category", [this](MenuItem *) { ChangeTag(1); },
                                   [this](MenuItem *) { ChangeTag(-1); },
                                   [this](MenuItem *) { ChangeTag(1); }, UiIconId::RomList);
@@ -143,10 +155,17 @@ void GameControlsPage::Rebuild()
         m_scoreEntry->Select(); // keep the focus on Score after entering it
         m_focusScoreOnReturn = false;
     }
+    if (m_focusNameOnReturn && m_nameEntry)
+    {
+        m_nameEntry->Select();
+        m_focusNameOnReturn = false;
+    }
 }
 
 void GameControlsPage::UpdateDetailsLabels()
 {
+    if (m_nameEntry)
+        m_nameEntry->SetValue(m_invalidName ? "Name not changed" : m_customName.empty() ? "Default" : "Custom");
     if (m_tagEntry)
         m_tagEntry->SetValue(ThumbnailLibrary::TagLabel(static_cast<ThumbnailLibrary::Tag>(m_tag)));
     if (m_regionEntry)
@@ -182,6 +201,26 @@ void GameControlsPage::ToggleFavorite()
 {
     m_favorite = !m_favorite;
     SaveDetails();
+}
+
+void GameControlsPage::OpenNameEditor()
+{
+    if (!scoreInputPage) return;
+    scoreInputPage->back = this;
+    scoreInputPage->sidebarItem = sidebarItem;
+    // The default title is prefilled for convenient editing; an empty
+    // submission resets it. Avoid opening an over-limit filename.
+    const std::string initial = m_title.size() <= 128 ? m_title : "";
+    scoreInputPage->Open("Display name (blank = default)", initial, false,
+                         [this](const std::string &text) { AcceptNameText(text); });
+    m_focusNameOnReturn = true;
+    Navigate(scoreInputPage, 1);
+}
+
+void GameControlsPage::AcceptNameText(const std::string &text)
+{
+    m_invalidName = !m_res || !m_res->thumbnails || !m_res->thumbnails->SetDisplayName(m_game, text);
+    // OnShow rebuilds from all games and refreshes the subtitle/focus.
 }
 
 void GameControlsPage::OpenScoreEditor()

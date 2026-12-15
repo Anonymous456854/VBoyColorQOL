@@ -1,5 +1,11 @@
 # VBoyColorQOL changelog
 
+## devbuild2 (development branch, not a published release)
+
+- Editable display names in Game details, with blank to reset and B to cancel.
+- Custom titles persist by ROM identity, appear in Library/Recents and affect alphabetical ordering and search without renaming files.
+- Optional name metadata comments preserve legacy category/score/favorite rows. Dev ZIP suffix devbuild2; in-app version unchanged.
+
 ## devbuild1 (development branch, not a published release)
 
 - Manual US/JP region tags in Game details, independent of category, score and favorites.

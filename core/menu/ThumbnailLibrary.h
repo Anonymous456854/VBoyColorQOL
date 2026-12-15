@@ -52,7 +52,10 @@ public:
     struct Game
     {
         RomEntry rom;
-        std::string title;   // the name up to its first " (" - "Mario Clash"
+        std::string title;   // effective display title (custom or original)
+        std::string defaultTitle; // original filename title, without trailing details
+        std::string displayName; // empty means use defaultTitle
+        std::string foldedDisplayName; // cached only when the display name changes
         std::string details; // the rest - "(Japan, USA)"
         bool hasPack = false;     // it has a color pack (as last known - see packChecked)
         bool packChecked = false; // ...checked this session
@@ -119,6 +122,8 @@ public:
     void SetRecentView(bool enabled);
     bool IsRecentView() const { return m_recentView; }
     void EnsureMetadataIdentity(const std::string &name);
+    const Game *GetGame(const std::string &name) const; // includes filtered-out games
+    bool SetDisplayName(const std::string &name, const std::string &displayName);
     void SetMetadata(const std::string &name, Tag tag, Region region, int score, bool favorite, bool categoryChanged = true);
     bool MetadataSaveFailed() const { return m_metadataDirty; }
     // Only the games with a color pack. Which ones have one is known from
@@ -156,6 +161,7 @@ private:
     bool m_metadataDirty = false;
     bool m_metadataReadFailed = false;
     void ApplyMetadataIdentity(Game &game, const std::string &id);
+    static void ApplyDisplayName(Game &game, const std::string &displayName);
     // Starts checking the next game waiting (see m_check): whether it has a
     // pack, and what its title screen would be made from.
     void CheckNext();
@@ -200,7 +206,7 @@ private:
     SortMode m_sortMode = SortMode::Az;
     std::string m_search;
     bool m_recentView = false; // only show games actually played
-    struct Metadata { Tag tag = Tag::None; int score = -1; bool favorite = false; bool hasTagOverride = false; Region region = Region::None; };
+    struct Metadata { Tag tag = Tag::None; int score = -1; bool favorite = false; bool hasTagOverride = false; Region region = Region::None; std::string displayName; };
     std::unordered_map<std::string, Metadata> m_metadata;
     // Manual covers by exact ROM filename stem (png/jpg/jpeg).
     std::unordered_map<std::string, std::string> m_localBoxPaths;
