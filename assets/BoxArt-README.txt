@@ -14,14 +14,16 @@ lets you set a category, manual region (None, US, JP), whole-number score from 0
 unrated), and favorite. These are stored automatically in metadata.tsv.
 
 UTF-8, tab-separated metadata format:
-  id:CRC32-size<TAB>category<TAB>score<TAB>favorite[<TAB>region]
+  id:CRC32-size<TAB>category<TAB>score<TAB>favorite
+  # region<TAB>id:CRC32-size<TAB>US
 CRC32 is eight lowercase hexadecimal digits and size is the decimal
 ROM length in bytes. Categories: Official, Unreleased, Homebrew, Unassigned (explicit override),
 or blank (automatic category). Score: 0-100 or blank.
 Favorite: favorite or blank.
-Region: US or JP, absent/blank for None. Older four-field rows load as
-None. Back up before downgrading; old builds can lose region and favorite
-annotations when editing five-field rows.
+Region: US or JP in an optional comment record, absent for None.
+Older four-field rows load as None. Old builds still read the original
+categories, scores and favorites, but may drop region records if they
+rewrite metadata. Back up before downgrading.
 Recognized titles get automatic categories; manual category choices take
 priority, including explicit Unassigned. Defaults alone write no data.
 Identical ROM bytes share explicit metadata, even after renaming. Different

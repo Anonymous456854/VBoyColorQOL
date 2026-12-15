@@ -492,6 +492,9 @@ void ThumbnailLibrary::LoadMetadata()
     m_metadataReadFailed = bytes.empty() && m_platform->RomsFileExists("BoxArt/metadata.tsv", false);
     if (m_metadataReadFailed) std::fprintf(stderr, "[Library] Metadata file is empty or unreadable; refusing to overwrite it.\n");
     const std::string content(bytes.begin(), bytes.end());
+    // Region extension records are comments to the public beta's reader.
+    // Apply them after legacy rows so the file can be read in either order.
+    std::unordered_map<std::string, Region> regions;
     for (size_t begin = 0; begin < content.size();)
     {
         size_t end = content.find('\n', begin);
@@ -499,6 +502,17 @@ void ThumbnailLibrary::LoadMetadata()
         std::string row = content.substr(begin, end - begin);
         begin = end + 1;
         if (!row.empty() && row.back() == '\r') row.pop_back();
+        if (row.compare(0, 9, "# region\t") == 0)
+        {
+            const size_t split = row.find('\t', 9);
+            const std::string id = row.substr(9, split == std::string::npos ? split : split - 9);
+            const std::string label = split == std::string::npos ? "" : row.substr(split + 1);
+            if (id.compare(0, 3, "id:") != 0 || (label != "US" && label != "JP"))
+                m_metadataReadFailed = true;
+            else
+                regions[id] = label == "US" ? Region::US : Region::JP;
+            continue;
+        }
         if (row.empty() || row[0] == '#') continue;
         const size_t a = row.find('\t');
         const size_t b = a == std::string::npos ? a : row.find('\t', a + 1);
@@ -538,6 +552,8 @@ void ThumbnailLibrary::LoadMetadata()
         }
         m_metadata[name] = meta;
     }
+    for (const auto &item : regions)
+        m_metadata[item.first].region = item.second;
 }
 
 bool ThumbnailLibrary::SaveMetadata()
@@ -550,7 +566,7 @@ bool ThumbnailLibrary::SaveMetadata()
     std::vector<std::string> names;
     for (const auto &item : m_metadata) names.push_back(item.first);
     std::sort(names.begin(), names.end());
-    std::string text = "# VBoy Color portable library metadata v4: id:CRC32-size, tag, score (0..100 or blank), favorite, optional region\n";
+    std::string text = "# VBoy Color portable library metadata v4: id:CRC32-size, tag, score (0..100 or blank), favorite; optional # region records\n";
     for (const std::string &name : names)
     {
         const Metadata &m = m_metadata.at(name);
@@ -560,8 +576,9 @@ bool ThumbnailLibrary::SaveMetadata()
         if (m.score >= 0) text += std::to_string(m.score);
         text += "\t";
         if (m.favorite) text += "favorite";
-        if (m.region != Region::None) text += std::string("\t") + RegionLabel(m.region);
         text += "\n";
+        if (m.region != Region::None)
+            text += "# region\t" + name + "\t" + RegionLabel(m.region) + "\n";
     }
     m_metadataDirty = !m_platform->WriteRomsFile("BoxArt/metadata.tsv", false, text.data(), text.size());
     if (m_metadataDirty) std::fprintf(stderr, "[Library] Could not save BoxArt/metadata.tsv; changes remain in memory.\n");
