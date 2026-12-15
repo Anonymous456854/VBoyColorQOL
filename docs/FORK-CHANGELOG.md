@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild1 (development branch, not a published release)
+
+- Manual US/JP region tags in Game details, independent of category, score and favorites.
+- Split US/JP sorting row below A–Z; selected region first, favorites within it, remaining games alphabetical.
+- Region badges in Card/List/Recents; older metadata rows default to None. Back up metadata before downgrading.
+- Dev ZIP suffix devbuild1; in-app version stays v1.0.0-beta.12.5.
+
 ## v1.0.0-beta.12.5 — Initial public beta
 
 Quality-of-life changes to VBoy Color for Windows desktop and PC VR. The existing Beetle VB core and upstream visual/color features are retained.

@@ -45,7 +45,7 @@ env:
   # tag (v1.0.0-beta.2) builds its own name ("v1.0.0-beta.2" - PRERELEASE
   # is what follows the first dash); anything else the dev one.
   OFFICIAL: ${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && 'ON' || 'OFF' }}
-  PRERELEASE: ${{ (github.ref == 'refs/heads/release/v1.0.0-beta.12.5' || github.head_ref == 'release/v1.0.0-beta.12.5') && 'v1.0.0-beta.12.5' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && github.ref_name) || '' }}
+  PRERELEASE: ${{ (github.ref == 'refs/heads/release/v1.0.0-beta.12.5' || github.head_ref == 'release/v1.0.0-beta.12.5' || github.ref == 'refs/heads/dev' || github.head_ref == 'dev') && 'v1.0.0-beta.12.5' || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && github.ref_name) || '' }}
 
 jobs:
   windows:
@@ -73,7 +73,12 @@ jobs:
         run: |
           set -e
           version=$(sed -n 's/.*kGeneratedVersionString = "\([^"]*\)".*/\1/p' build-pc/generated/Version.h)
-          dir=VBoyColorQOL-$version-windows-x64
+          suffix=""
+          if [[ "$GITHUB_REF" == refs/heads/dev || "${GITHUB_HEAD_REF:-}" == dev ]]; then
+            test "$version" = v1.0.0-beta.12.5
+            suffix=-devbuild1
+          fi
+          dir=VBoyColorQOL-$version$suffix-windows-x64
           mkdir -p "$dir/roms/BoxArt"
           cp build-pc/Release/VBoyColor.exe build-pc/Release/VBoyColorVR.exe "$dir/"
           cp build-pc/Release/*.dll "$dir/" 2>/dev/null || true
@@ -126,66 +131,3 @@ jobs:
           tail -n 60 build.log | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=windows::/'
           echo
 
-
-  # Only this explicitly prepared initial beta branch may create a draft.
-  # Never publish, overwrite an existing draft, or change an existing tag.
-  draft-release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/v1.0.0-beta.12.5' && github.repository_owner == 'Anonymous456854'
-    needs: windows
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: VBoyColorQOL-v1.0.0-beta.12.5-windows-x64
-          path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-source-and-checksums
-          path: dist
-      - name: Verify and prepare unpublished beta
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum -c SHA256SUMS.txt)
-          tag=v1.0.0-beta.12.5
-          # One-time revision of the existing unpublished draft: restore the
-          # original executable branding without touching maintainer notes.
-          # Never replace a published release or retarget an existing tag.
-          release_id=479110953
-          old_target=a29700248feb9bc18eba592a0e0695748664b7e0
-          release_api="repos/$GITHUB_REPOSITORY/releases/$release_id"
-          if gh api "$release_api" > draft.json 2>/dev/null; then
-            if ! jq -e --arg tag "$tag" --arg old "$old_target" '.draft == true and .prerelease == true and .tag_name == $tag and .target_commitish == $old' draft.json >/dev/null; then
-              echo "Existing release is not the intended original draft; leaving it unchanged."
-              exit 0
-            fi
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
-              echo "Tag already exists; leaving release unchanged."
-              exit 1
-            fi
-            # Reuse the existing release, preserve its title/body/flags.
-            # Recheck the draft immediately before replacing its attachments.
-            gh api "$release_api" | jq -e --arg tag "$tag" --arg old "$old_target" '.draft == true and .tag_name == $tag and .target_commitish == $old' >/dev/null
-            gh release upload "$tag" --clobber dist/VBoyColorQOL-v1.0.0-beta.12.5-windows-x64.zip dist/VBoyColorQOL-v1.0.0-beta.12.5-source.zip dist/SHA256SUMS.txt
-            gh api "$release_api" > refreshed.json
-            jq -e --arg tag "$tag" --arg old "$old_target" '.draft == true and .tag_name == $tag and .target_commitish == $old' refreshed.json >/dev/null
-            for file in dist/VBoyColorQOL-v1.0.0-beta.12.5-windows-x64.zip dist/VBoyColorQOL-v1.0.0-beta.12.5-source.zip dist/SHA256SUMS.txt; do
-              digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
-              jq -e --arg name "$(basename "$file")" --arg digest "$digest" 'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' refreshed.json >/dev/null
-            done
-            gh api --method PATCH "$release_api" -f target_commitish="$GITHUB_SHA" | jq -e --arg sha "$GITHUB_SHA" '.draft == true and .prerelease == true and .target_commitish == $sha' >/dev/null
-            echo "Draft attachments and source revision refreshed; release notes preserved."
-            exit 0
-          fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; leaving all maintainer notes and assets unchanged."
-            exit 0
-          fi
-          gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" \
-            --title "VBoyColorQOL v1.0.0-beta.12.5" --notes-file docs/RELEASE-NOTES.md \
-            dist/VBoyColorQOL-v1.0.0-beta.12.5-windows-x64.zip \
-            dist/VBoyColorQOL-v1.0.0-beta.12.5-source.zip dist/SHA256SUMS.txt

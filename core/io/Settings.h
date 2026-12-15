@@ -235,7 +235,7 @@ struct AppSettings
     // standard mode until the user explicitly accepts the GPA warning.
     bool virtualBoyControllerMode = false;
 
-    // Version 30: six library sort modes; old librarySortRecent is retained
+    // Version 30: library sort mode (US/JP appended in devbuild1); old librarySortRecent is retained
     // in its old position to preserve existing saved settings.
     int32_t librarySortMode = 0;
 

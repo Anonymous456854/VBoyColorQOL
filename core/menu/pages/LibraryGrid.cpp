@@ -37,7 +37,7 @@ namespace
     constexpr float kListRowHeight = 28.0f;
     constexpr float kListThumbWidth = 24.0f;
     constexpr float kListTextOffset = 34.0f;
-    constexpr float kListMetaWidth = 96.0f;
+    constexpr float kListMetaWidth = 112.0f;
     constexpr const char *kEllipsis = "\xE2\x80\xA6";
 
     XrColor4f WithAlpha(XrColor4f c, float alpha)
@@ -85,20 +85,23 @@ namespace
                        float x, float y, float maxWidth, float alpha, bool compact)
     {
         const float badgeH = compact ? 8.0f : 8.5f;
-        const float pad = compact ? 2.0f : 3.5f;
-        const float gap = compact ? 1.5f : 3.0f;
-        const float starSize = compact ? 6.5f : 7.0f;
+        const bool hasRegion = game.region != ThumbnailLibrary::Region::None;
+        const float pad = compact ? (hasRegion ? 1.2f : 2.0f) : 3.0f;
+        const float gap = compact ? (hasRegion ? 1.0f : 1.5f) : 2.5f;
+        const float starSize = compact ? (hasRegion ? 5.8f : 6.5f) : 7.0f;
         const UiFontHandle font = r.captionFont;
         const bool hasScore = game.score >= 0, hasTag = game.tag != ThumbnailLibrary::Tag::None;
         const std::string rating = hasScore ? std::to_string(game.score) : std::string();
         const std::string category = hasTag ? ThumbnailLibrary::TagLabel(game.tag) : "";
+        const std::string region = hasRegion ? ThumbnailLibrary::RegionLabel(game.region) : "";
+        const float regionWidth = hasRegion ? ui.GetTextWidth(font, region) : 0.0f;
         const float ratingWidth = hasScore ? ui.GetTextWidth(font, rating) : 0.0f;
         const float tagWidth = hasTag ? ui.GetTextWidth(font, category) : 0.0f;
-        const int badges = static_cast<int>(hasScore) + static_cast<int>(hasTag);
+        const int badges = static_cast<int>(hasScore) + static_cast<int>(hasTag) + static_cast<int>(hasRegion);
         const int items = badges + static_cast<int>(game.favorite);
         const float fixed = badges * 2.0f * pad + std::max(0, items - 1) * gap +
                             (game.favorite ? starSize : 0.0f);
-        const float textWidth = ratingWidth + tagWidth;
+        const float textWidth = ratingWidth + tagWidth + regionWidth;
         const float maxScale = compact ? 0.96f : 1.0f;
         const float scale = textWidth > 0.0f
                                 ? std::min(maxScale, std::max(0.0f, maxWidth - fixed) / textWidth)
@@ -121,6 +124,9 @@ namespace
                                                                 XrColor4f{0.27f, 0.29f, 0.34f, 1.0f};
             drawBadge(category, tagWidth, badgeColor, kMenuTextColor);
         }
+        if (hasRegion)
+            drawBadge(region, regionWidth, game.region == ThumbnailLibrary::Region::US ? kRegionUSColor : kRegionJPColor,
+                      {1.0f, 1.0f, 1.0f, 1.0f});
         if (game.favorite)
             DrawFavoriteStar(ui, r, x, y + (badgeH - starSize) / 2.0f, starSize, alpha);
         return badgeH;

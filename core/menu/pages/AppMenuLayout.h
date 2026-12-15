@@ -65,5 +65,9 @@ inline constexpr XrColor4f kMenuLineColor = {0.2f, 0.215f, 0.28f, 1.0f};
 // (the old header/bottom bar color - still the save preview's frame)
 inline constexpr XrColor4f kMenuOverlayColor = {0.13f, 0.14f, 0.19f, 0.985f};
 
+// Manual library region badges; distinguish them from category colors.
+inline constexpr XrColor4f kRegionUSColor = {0.19f, 0.37f, 0.65f, 1.0f};
+inline constexpr XrColor4f kRegionJPColor = {0.64f, 0.24f, 0.44f, 1.0f};
+
 inline constexpr XrColor4f kMenuVersionColor = kMenuDimTextColor;
 inline constexpr const char *kVersionString = kGeneratedVersionString;

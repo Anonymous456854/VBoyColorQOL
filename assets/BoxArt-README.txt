@@ -10,15 +10,18 @@ Square images fit best. Manual images are fitted without stretching;
 they always take priority over downloaded or generated artwork.
 
 Library > release SEL (VB mode), L3 (standard mode), or Edit > Game details
-lets you set a category, whole-number score from 0 to 100 (blank for
+lets you set a category, manual region (None, US, JP), whole-number score from 0 to 100 (blank for
 unrated), and favorite. These are stored automatically in metadata.tsv.
 
 UTF-8, tab-separated metadata format:
-  id:CRC32-size<TAB>category<TAB>score<TAB>favorite
+  id:CRC32-size<TAB>category<TAB>score<TAB>favorite[<TAB>region]
 CRC32 is eight lowercase hexadecimal digits and size is the decimal
 ROM length in bytes. Categories: Official, Unreleased, Homebrew, Unassigned (explicit override),
 or blank (automatic category). Score: 0-100 or blank.
 Favorite: favorite or blank.
+Region: US or JP, absent/blank for None. Older four-field rows load as
+None. Back up before downgrading; old builds can lose region and favorite
+annotations when editing five-field rows.
 Recognized titles get automatic categories; manual category choices take
 priority, including explicit Unassigned. Defaults alone write no data.
 Identical ROM bytes share explicit metadata, even after renaming. Different

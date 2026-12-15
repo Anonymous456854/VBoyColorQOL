@@ -33,16 +33,24 @@ namespace
     constexpr const char *kSortAz = "A\xE2\x80\x93Z";
     constexpr const char *kSortRecent = "Recent";
     using SortMode = ThumbnailLibrary::SortMode;
-    constexpr SortMode kSortModes[] = {SortMode::Az, SortMode::Official, SortMode::Unreleased, SortMode::Homebrew, SortMode::Score};
-    constexpr const char *kSortNames[] = {kSortAz, "Official", "Unreleased", "Homebrew", "High to low score"};
-    constexpr int kSortCount = 5;
+    // Logical entries 1 and 2 share a single visual row. All other entries
+    // occupy the full width, including Search and Clear search.
+    constexpr SortMode kSortModes[] = {SortMode::Az, SortMode::US, SortMode::JP, SortMode::Official,
+                                       SortMode::Unreleased, SortMode::Homebrew, SortMode::Score};
+    constexpr const char *kSortNames[] = {kSortAz, "US", "JP", "Official", "Unreleased", "Homebrew", "High to low score"};
+    constexpr int kSortCount = 7;
     constexpr int kPickerCount = kSortCount + 2;
+    constexpr int kRegionRow = 1;
+    constexpr int kPickerRows = kPickerCount - 1;
+    constexpr bool IsRegionChoice(int i) { return i == 1 || i == 2; }
+    constexpr int PickerRow(int i) { return i >= 2 ? i - 1 : i; }
+    constexpr int PickerIndex(int row, bool right) { return row == kRegionRow ? (right ? 2 : 1) : row > kRegionRow ? row + 1 : row; }
     constexpr float kSearchW = 16.0f;
     constexpr const char *kSearchLabel = "Search games...";
     constexpr const char *kClearSearch = "Clear search";
     constexpr float kPopupX = kContentX + 119.0f, kPopupW = 96.0f, kPopupRow = 15.0f;
     constexpr float kPopupBottom = kContentBottom - 2.0f;
-    constexpr float kPopupY = kPopupBottom - kPopupRow * kPickerCount - 8.0f;
+    constexpr float kPopupY = kPopupBottom - kPopupRow * kPickerRows - 8.0f;
     constexpr const char *kMakingText = " \xC2\xB7 making thumbnails\xE2\x80\xA6";
     constexpr const char *kDownloadingText = " \xC2\xB7 loading covers\xE2\x80\xA6";
 
@@ -99,8 +107,8 @@ void LibraryPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         m_menu.YPress = [this]() { if (m_settings && !m_settings->virtualBoyControllerMode) ToggleView(); };
         m_menu.XPress = [this]() { if (m_settings && !m_settings->virtualBoyControllerMode) ToggleSort(); };
         ui.EnsureGlyphsForText(resources.cardFont,
-                              std::string(kSortAz) + kSortRecent + "OfficialUnreleasedHomebrewScore" + kFilterAll + kArLabel);
-        ui.EnsureGlyphsForText(resources.cardBoldFont, std::string(kSortAz) + "OfficialUnreleasedHomebrewHigh to low score");
+                              std::string(kSortAz) + kSortRecent + "USJPOfficialUnreleasedHomebrewScore" + kFilterAll + kArLabel);
+        ui.EnsureGlyphsForText(resources.cardBoldFont, std::string(kSortAz) + "USJPOfficialUnreleasedHomebrewHigh to low score");
         ui.EnsureGlyphsForText(resources.bodyFont, std::string(kNoPacks) + kLookingForPacks + "No matching games");
         for (auto font : {resources.cardFont,resources.cardBoldFont})
             ui.EnsureGlyphsForText(font, std::string(kSearchLabel)+kClearSearch);
@@ -255,10 +263,17 @@ void LibraryPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float
             DismissOverlay();
         else if (any(EmuButton_A))
             ApplySort(m_sortCursor);
-        else if (any(EmuButton_Up) || fresh(DeviceGamepad, EmuButton_LeftStickUp))
-            m_sortCursor = (m_sortCursor + kPickerCount - 1) % kPickerCount;
-        else if (any(EmuButton_Down) || fresh(DeviceGamepad, EmuButton_LeftStickDown))
-            m_sortCursor = (m_sortCursor + 1) % kPickerCount;
+        else if (any(EmuButton_Up) || any(EmuButton_LeftStickUp))
+            m_sortCursor = PickerIndex((PickerRow(m_sortCursor) + kPickerRows - 1) % kPickerRows,
+                                       m_library->GetSortMode() == SortMode::JP);
+        else if (any(EmuButton_Down) || any(EmuButton_LeftStickDown))
+            m_sortCursor = PickerIndex((PickerRow(m_sortCursor) + 1) % kPickerRows,
+                                       m_library->GetSortMode() == SortMode::JP);
+        else if (IsRegionChoice(m_sortCursor))
+        {
+            if (any(EmuButton_Left) || any(EmuButton_LeftStickLeft)) m_sortCursor = 1;
+            else if (any(EmuButton_Right) || any(EmuButton_LeftStickRight)) m_sortCursor = 2;
+        }
         if (m_grid) m_grid->RefreshLabels();
         return;
     }
@@ -417,21 +432,27 @@ void LibraryPage::DrawSortMenu(UiRenderer &ui, float ox, float oy, float alpha)
                        WithAlpha(kMenuSidebarColor, alpha), 5.0f);
     for (int i = 0; i < kPickerCount; ++i)
     {
-        const float ry = y + 4.0f + i * kPopupRow;
+        const float ry = y + 4.0f + PickerRow(i) * kPopupRow;
+        const bool split = IsRegionChoice(i);
+        const float cellX = x + (i == 2 ? kPopupW / 2.0f : 0.0f);
+        const float cellW = split ? kPopupW / 2.0f : kPopupW;
         const bool selected = i == m_sortCursor;
         if (selected)
-            ui.DrawQuadRounded(x + 3.0f, ry, kPopupW - 6.0f, kPopupRow,
+            ui.DrawQuadRounded(cellX + 3.0f, ry, cellW - 6.0f, kPopupRow,
                                WithAlpha(kMenuSelectionFillColor, alpha), 3.0f);
         const auto font = selected ? m_resources->cardBoldFont : m_resources->cardFont;
         const auto ink = WithAlpha(selected ? kMenuSelectionColor : kMenuTextColor, alpha);
         const float center = ry + kPopupRow / 2.0f;
         const char *label=i<kSortCount ? kSortNames[i] : i==kSortCount ? kSearchLabel : kClearSearch;
-        ui.DrawText(font, label, x + 8.0f,
+        const float labelX = split ? cellX + (cellW - ui.GetTextWidth(font, label)) / 2.0f : cellX + 8.0f;
+        ui.DrawText(font, label, labelX,
                     center - ui.GetFontPHeight(font) / 2.0f - ui.GetFontPStart(font), 1.0f, ink);
         if (i<kSortCount && kSortModes[i] == m_library->GetSortMode())
-            ui.DrawQuadRounded(x + kPopupW - 10.0f, center - 2.0f, 4.0f, 4.0f,
+            ui.DrawQuadRounded(cellX + cellW - 10.0f, center - 2.0f, 4.0f, 4.0f,
                                WithAlpha(kMenuSelectionColor, alpha), 2.0f);
     }
+    ui.DrawQuad(x + kPopupW / 2.0f - 0.35f, y + 4.0f + kRegionRow * kPopupRow + 2.0f,
+                0.7f, kPopupRow - 4.0f, WithAlpha(kMenuLineColor, alpha));
 }
 
 void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, float moveProgress, float moveDist,
@@ -546,11 +567,12 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
     {
         const int row = static_cast<int>((pointer.y - kPopupY - 4.0f) / kPopupRow);
         const bool inside = pointer.x >= kPopupX && pointer.x <= kPopupX + kPopupW &&
-                            pointer.y >= kPopupY + 4.0f && pointer.y < kPopupY + 4.0f + kPopupRow * kPickerCount;
-        if (inside && row >= 0 && row < kPickerCount)
+                            pointer.y >= kPopupY + 4.0f && pointer.y < kPopupY + 4.0f + kPopupRow * kPickerRows;
+        if (inside && row >= 0 && row < kPickerRows)
         {
-            if (pointer.moved || pointer.clicked) m_sortCursor = row;
-            if (pointer.clicked) { m_sortPointerConsumed = true; ApplySort(row); }
+            const int index = PickerIndex(row, pointer.x >= kPopupX + kPopupW / 2.0f);
+            if (pointer.moved || pointer.clicked) m_sortCursor = index;
+            if (pointer.clicked) { m_sortPointerConsumed = true; ApplySort(index); }
         }
         else if (pointer.clicked) { m_sortPointerConsumed = true; DismissOverlay(); }
         return;

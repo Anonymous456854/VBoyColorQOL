@@ -42,8 +42,11 @@ public:
     static constexpr uint32_t kHeight = kWidth; // Square 384x384 cover textures
 
     enum class Tag { None = 0, Official, Unreleased, Homebrew };
-    enum class SortMode { Az = 0, Recent, Official, Unreleased, Homebrew, Score, Count };
+    enum class Region { None = 0, US, JP };
+    // Append only: the numeric values are persisted in settings.dat.
+    enum class SortMode { Az = 0, Recent, Official, Unreleased, Homebrew, Score, US, JP, Count };
     static const char *TagLabel(Tag tag);
+    static const char *RegionLabel(Region region);
     static const char *SortLabel(SortMode mode);
 
     struct Game
@@ -58,6 +61,7 @@ public:
         int order = 0;           // its place A-Z (the ROMs folder's order)
         Tag tag = Tag::None;
         Tag defaultTag = Tag::None; // computed once at ROM scan, never written automatically
+        Region region = Region::None; // explicit user annotation, never inferred
         int score = -1; // Unrated; 0..100 otherwise
         bool favorite = false;
         std::string searchName; // ASCII-folded filename, built once on scan
@@ -115,7 +119,7 @@ public:
     void SetRecentView(bool enabled);
     bool IsRecentView() const { return m_recentView; }
     void EnsureMetadataIdentity(const std::string &name);
-    void SetMetadata(const std::string &name, Tag tag, int score, bool favorite, bool categoryChanged = true);
+    void SetMetadata(const std::string &name, Tag tag, Region region, int score, bool favorite, bool categoryChanged = true);
     bool MetadataSaveFailed() const { return m_metadataDirty; }
     // Only the games with a color pack. Which ones have one is known from
     // last time, and checked again (one game a frame while the menu's open)
@@ -196,7 +200,7 @@ private:
     SortMode m_sortMode = SortMode::Az;
     std::string m_search;
     bool m_recentView = false; // only show games actually played
-    struct Metadata { Tag tag = Tag::None; int score = -1; bool favorite = false; bool hasTagOverride = false; };
+    struct Metadata { Tag tag = Tag::None; int score = -1; bool favorite = false; bool hasTagOverride = false; Region region = Region::None; };
     std::unordered_map<std::string, Metadata> m_metadata;
     // Manual covers by exact ROM filename stem (png/jpg/jpeg).
     std::unordered_map<std::string, std::string> m_localBoxPaths;

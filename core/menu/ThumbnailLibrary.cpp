@@ -436,6 +436,16 @@ const char *ThumbnailLibrary::TagLabel(Tag tag)
     }
 }
 
+const char *ThumbnailLibrary::RegionLabel(Region region)
+{
+    switch (region)
+    {
+    case Region::US: return "US";
+    case Region::JP: return "JP";
+    default: return "None";
+    }
+}
+
 const char *ThumbnailLibrary::SortLabel(SortMode mode)
 {
     switch (mode)
@@ -445,6 +455,8 @@ const char *ThumbnailLibrary::SortLabel(SortMode mode)
     case SortMode::Unreleased: return "Unreleased";
     case SortMode::Homebrew: return "Homebrew";
     case SortMode::Score: return "Score";
+    case SortMode::US: return "US";
+    case SortMode::JP: return "JP";
     default: return "A-Z";
     }
 }
@@ -513,7 +525,17 @@ void ThumbnailLibrary::LoadMetadata()
         if (std::sscanf(scoreText.c_str(), "%d", &score) == 1 && score >= 0 && score <= 100)
             meta.score = score;
         if (c != std::string::npos)
-            meta.favorite = row.substr(c + 1) == "favorite";
+        {
+            const size_t d = row.find('\t', c + 1);
+            meta.favorite = row.substr(c + 1, d == std::string::npos ? d : d - c - 1) == "favorite";
+            if (d != std::string::npos)
+            {
+                const std::string region = row.substr(d + 1);
+                if (region == "US") meta.region = Region::US;
+                else if (region == "JP") meta.region = Region::JP;
+                else if (!region.empty() && region != "None") m_metadataReadFailed = true;
+            }
+        }
         m_metadata[name] = meta;
     }
 }
@@ -528,16 +550,17 @@ bool ThumbnailLibrary::SaveMetadata()
     std::vector<std::string> names;
     for (const auto &item : m_metadata) names.push_back(item.first);
     std::sort(names.begin(), names.end());
-    std::string text = "# VBoy Color portable library metadata v3: id:CRC32-size, tag, score (0..100 or blank), favorite\n";
+    std::string text = "# VBoy Color portable library metadata v4: id:CRC32-size, tag, score (0..100 or blank), favorite, optional region\n";
     for (const std::string &name : names)
     {
         const Metadata &m = m_metadata.at(name);
-        if (!m.hasTagOverride && m.score < 0 && !m.favorite) continue;
+        if (!m.hasTagOverride && m.score < 0 && !m.favorite && m.region == Region::None) continue;
         const char *tag = m.hasTagOverride ? TagLabel(m.tag) : "";
         text += name + "\t" + tag + "\t";
         if (m.score >= 0) text += std::to_string(m.score);
         text += "\t";
         if (m.favorite) text += "favorite";
+        if (m.region != Region::None) text += std::string("\t") + RegionLabel(m.region);
         text += "\n";
     }
     m_metadataDirty = !m_platform->WriteRomsFile("BoxArt/metadata.tsv", false, text.data(), text.size());
@@ -554,9 +577,10 @@ void ThumbnailLibrary::ApplyMetadataIdentity(Game &game, const std::string &id)
     // Identity checks only change this entry; already identified copies
     // have the same stored metadata, and explicit edits update all copies.
     const Tag tag = meta.hasTagOverride ? meta.tag : game.defaultTag;
-    if (game.tag != tag || game.score != meta.score || game.favorite != meta.favorite)
+    if (game.tag != tag || game.region != meta.region || game.score != meta.score || game.favorite != meta.favorite)
         m_resort = true;
     game.tag = tag;
+    game.region = meta.region;
     game.score = meta.score;
     game.favorite = meta.favorite;
 }
@@ -572,7 +596,7 @@ void ThumbnailLibrary::EnsureMetadataIdentity(const std::string &name)
         ApplyMetadataIdentity(*game, RomIdentity(TileColorPack::Crc32(rom.data(), rom.size()), rom.size()));
 }
 
-void ThumbnailLibrary::SetMetadata(const std::string &name, Tag tag, int score, bool favorite, bool categoryChanged)
+void ThumbnailLibrary::SetMetadata(const std::string &name, Tag tag, Region region, int score, bool favorite, bool categoryChanged)
 {
     if (name.empty()) return;
     EnsureMetadataIdentity(name);
@@ -586,6 +610,7 @@ void ThumbnailLibrary::SetMetadata(const std::string &name, Tag tag, int score, 
         meta.tag = tag;
         meta.hasTagOverride = true;
     }
+    meta.region = region >= Region::None && region <= Region::JP ? region : Region::None;
     meta.score = score;
     meta.favorite = favorite;
     // Identical ROM dumps deliberately share explicit metadata, regardless of name.
@@ -593,6 +618,7 @@ void ThumbnailLibrary::SetMetadata(const std::string &name, Tag tag, int score, 
         if (entry.metadataId == key)
         {
             entry.tag = meta.hasTagOverride ? meta.tag : entry.defaultTag;
+            entry.region = meta.region;
             entry.score = score;
             entry.favorite = favorite;
         }
@@ -653,6 +679,13 @@ void ThumbnailLibrary::Sort()
                              if ((a.tag == category) != (b.tag == category)) return a.tag == category;
                              // Favorites only lead within the requested category, never among outsiders.
                              if (a.tag == category && b.tag == category && a.favorite != b.favorite)
+                                 return a.favorite;
+                         }
+                         if (m_sortMode == SortMode::US || m_sortMode == SortMode::JP)
+                         {
+                             const Region region = m_sortMode == SortMode::US ? Region::US : Region::JP;
+                             if ((a.region == region) != (b.region == region)) return a.region == region;
+                             if (a.region == region && b.region == region && a.favorite != b.favorite)
                                  return a.favorite;
                          }
                          if (m_sortMode == SortMode::Score)

@@ -57,6 +57,7 @@ void GameControlsPage::Rebuild()
     m_list->Clear();
 
     m_tag = 0;
+    m_region = 0;
     m_score = -1;
     m_favorite = false;
     if (m_res->thumbnails) m_res->thumbnails->EnsureMetadataIdentity(m_game);
@@ -65,6 +66,7 @@ void GameControlsPage::Rebuild()
             if (game.rom.name == m_game)
             {
                 m_tag = static_cast<int>(game.tag);
+                m_region = static_cast<int>(game.region);
                 m_score = game.score;
                 m_favorite = game.favorite;
                 break;
@@ -74,14 +76,30 @@ void GameControlsPage::Rebuild()
     m_tagEntry = m_list->AddEntry("Category", [this](MenuItem *) { ChangeTag(1); },
                                   [this](MenuItem *) { ChangeTag(-1); },
                                   [this](MenuItem *) { ChangeTag(1); }, UiIconId::RomList);
+    m_tagEntry->rowHeight = 16.0f;
+    m_regionEntry = m_list->AddEntry("Region", [this](MenuItem *) { ChangeRegion(1); },
+                                     [this](MenuItem *) { ChangeRegion(-1); },
+                                     [this](MenuItem *) { ChangeRegion(1); }, UiIconId::None);
+    m_regionEntry->reserveIconSpace = true;
+    m_regionEntry->rowHeight = 16.0f;
     m_scoreEntry = m_list->AddEntry("Score", [this](MenuItem *) { OpenScoreEditor(); },
                                     nullptr, nullptr, UiIconId::Trophy);
     m_scoreEntry->opensPage = true;
+    m_scoreEntry->rowHeight = 16.0f;
     m_list->AddEntry("Clear score", [this](MenuItem *) { ClearScore(); },
-                     nullptr, nullptr, UiIconId::Reset);
+                     nullptr, nullptr, UiIconId::Reset)->rowHeight = 16.0f;
     m_favoriteEntry = m_list->AddEntry("Favorite Game", [this](MenuItem *) { ToggleFavorite(); },
                                       [this](MenuItem *) { ToggleFavorite(); },
                                       [this](MenuItem *) { ToggleFavorite(); }, UiIconId::None);
+    m_favoriteEntry->rowHeight = 16.0f;
+    // A colored marker alongside the adjustable value, clear of its chevrons.
+    m_regionEntry->accessoryDraw = [this](UiRenderer &ui, float x, float y, float w, float h, float alpha)
+    {
+        if (m_region == 0) return;
+        XrColor4f color = m_region == 1 ? kRegionUSColor : kRegionJPColor;
+        color.a *= alpha;
+        ui.DrawQuadRounded(x + w - 62.0f, y + (h - 7.0f) / 2.0f, 7.0f, 7.0f, color, 2.0f);
+    };
     UpdateDetailsLabels();
     m_list->AddSpacer(kGroupGap);
     m_list->AddHeader("Gamepad controls");
@@ -131,6 +149,8 @@ void GameControlsPage::UpdateDetailsLabels()
 {
     if (m_tagEntry)
         m_tagEntry->SetValue(ThumbnailLibrary::TagLabel(static_cast<ThumbnailLibrary::Tag>(m_tag)));
+    if (m_regionEntry)
+        m_regionEntry->SetValue(ThumbnailLibrary::RegionLabel(static_cast<ThumbnailLibrary::Region>(m_region)));
     if (m_scoreEntry)
         m_scoreEntry->SetValue(m_invalidScore ? "Invalid: enter 0-100" :
                                m_score < 0 ? "Unrated" : std::to_string(m_score) + " / 100");
@@ -141,7 +161,8 @@ void GameControlsPage::UpdateDetailsLabels()
 void GameControlsPage::SaveDetails(bool categoryChanged)
 {
     if (m_res && m_res->thumbnails && !m_game.empty())
-        m_res->thumbnails->SetMetadata(m_game, static_cast<ThumbnailLibrary::Tag>(m_tag), m_score, m_favorite, categoryChanged);
+        m_res->thumbnails->SetMetadata(m_game, static_cast<ThumbnailLibrary::Tag>(m_tag),
+                                       static_cast<ThumbnailLibrary::Region>(m_region), m_score, m_favorite, categoryChanged);
     UpdateDetailsLabels();
 }
 
@@ -149,6 +170,12 @@ void GameControlsPage::ChangeTag(int delta)
 {
     m_tag = (m_tag + delta + 4) % 4;
     SaveDetails(true);
+}
+
+void GameControlsPage::ChangeRegion(int delta)
+{
+    m_region = (m_region + delta + 3) % 3;
+    SaveDetails(); // editing region never freezes an automatic category
 }
 
 void GameControlsPage::ToggleFavorite()
