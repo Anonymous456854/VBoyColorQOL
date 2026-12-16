@@ -55,6 +55,17 @@ private:
     void OpenSearch();
     void ApplySearch(const std::string &query);
     void DrawSortMenu(UiRenderer &ui, float ox, float oy, float alpha);
+    // Controller-only focus on the header; pointer hit targets stay unchanged.
+    enum HeaderChip { HeaderSearch, HeaderCompact, HeaderAr, HeaderPacks, HeaderSort, HeaderView, HeaderCount };
+    int m_headerCursor = -1;
+    bool HeaderEnabled(int chip) const;
+    void HeaderBounds(int chip, float &x, float &w) const;
+    void FocusHeader(int chip);
+    void LeaveHeader();
+    void MoveHeader(int delta);
+    void ActivateHeader();
+    void DrawHeaderFocus(UiRenderer &ui, float ox, float oy, float alpha) const;
+    void HandleViewShortcut();
     bool m_sortOpen = false;
     bool m_vbSelectPending = false;
     bool m_sortPointerConsumed = false;

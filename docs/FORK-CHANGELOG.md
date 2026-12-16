@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild5 (development branch, not a published release)
+
+- US/JP and category choices filter to matching games, combining with search and color packs; display visible/total counts, preserve Recents.
+- Controller Up from the first row reaches header chips, Left/Right selects, A activates, Down/B returns. Search and Clear search removed from picker; clear active search with R/Y while focused on Search or submit blank.
+- Single normal Card selection frame with a restrained edge halo; Compact and List selection retained.
+- Dev ZIP suffix devbuild5; in-app version and settings/metadata formats unchanged.
+
 ## devbuild4 (development branch, not a published release)
 
 - Name the 24-game layout Compact view; pixel-align its header grid icon and use a rounded rectangular toggle.

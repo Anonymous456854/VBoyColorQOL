@@ -35,12 +35,12 @@ namespace
     constexpr const char *kSortRecent = "Recent";
     using SortMode = ThumbnailLibrary::SortMode;
     // Logical entries 1 and 2 share a single visual row. All other entries
-    // occupy the full width, including Search and Clear search.
+    // occupy the full width. Search lives solely in the header.
     constexpr SortMode kSortModes[] = {SortMode::Az, SortMode::US, SortMode::JP, SortMode::Official,
                                        SortMode::Unreleased, SortMode::Homebrew, SortMode::Score};
     constexpr const char *kSortNames[] = {kSortAz, "US", "JP", "Official", "Unreleased", "Homebrew", "High to low score"};
     constexpr int kSortCount = 7;
-    constexpr int kPickerCount = kSortCount + 3;
+    constexpr int kPickerCount = kSortCount + 1;
     constexpr int kRegionRow = 1;
     constexpr int kPickerRows = kPickerCount - 1;
     constexpr bool IsRegionChoice(int i) { return i == 1 || i == 2; }
@@ -48,8 +48,6 @@ namespace
     constexpr int PickerIndex(int row, bool right) { return row == kRegionRow ? (right ? 2 : 1) : row > kRegionRow ? row + 1 : row; }
     constexpr float kSearchW = 16.0f;
     constexpr float kOverviewW = 16.0f;
-    constexpr const char *kSearchLabel = "Search games...";
-    constexpr const char *kClearSearch = "Clear search";
     constexpr float kPopupX = kContentX + 119.0f, kPopupW = 96.0f, kPopupRow = 15.0f;
     constexpr float kPopupBottom = kContentBottom - 2.0f;
     constexpr float kPopupY = kPopupBottom - kPopupRow * kPickerRows - 8.0f;
@@ -103,17 +101,17 @@ void LibraryPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         m_menu.MenuItems.push_back(m_grid);
         // GPA's real Virtual Boy right trigger = R shoulder, left = L.
         // Keep gameplay bindings untouched; these are Library-only actions.
-        m_menu.RPress = [this]() { if (!m_settings || m_settings->virtualBoyControllerMode) ToggleView(); };
+        m_menu.RPress = [this]() { if (!m_settings || m_settings->virtualBoyControllerMode) HandleViewShortcut(); };
         m_menu.LPress = [this]() { if (!m_settings || m_settings->virtualBoyControllerMode) ToggleSort(); };
         // Restore the upstream Y/X shortcuts immediately in vanilla mode.
-        m_menu.YPress = [this]() { if (m_settings && !m_settings->virtualBoyControllerMode) ToggleView(); };
+        m_menu.YPress = [this]() { if (m_settings && !m_settings->virtualBoyControllerMode) HandleViewShortcut(); };
         m_menu.XPress = [this]() { if (m_settings && !m_settings->virtualBoyControllerMode) ToggleSort(); };
         ui.EnsureGlyphsForText(resources.cardFont,
                               std::string(kSortAz) + kSortRecent + "USJPOfficialUnreleasedHomebrewScore" + kFilterAll + kArLabel);
         ui.EnsureGlyphsForText(resources.cardBoldFont, std::string(kSortAz) + "USJPOfficialUnreleasedHomebrewHigh to low score");
         ui.EnsureGlyphsForText(resources.bodyFont, std::string(kNoPacks) + kLookingForPacks + "No matching games");
         for (auto font : {resources.cardFont,resources.cardBoldFont})
-            ui.EnsureGlyphsForText(font, std::string(kSearchLabel)+kClearSearch);
+            ui.EnsureGlyphsForText(font, "Compact view: On/Off");
     }
     else
     {
@@ -153,14 +151,14 @@ std::string LibraryPage::Subtitle() const
     if (m_recentView || !HasGames())
         return "";
     const size_t count = m_library->Games().size(), all = m_library->AllCount();
-    // The extra overview chip leaves limited room for the VR subtitle.
-    if (ShowsArChip()) return std::to_string(count);
-    if (!m_library->Search().empty()) return std::to_string(count)+" found";
-    std::string text = m_library->IsOnlyPacks() ? std::to_string(count) + " of " + std::to_string(all) + " games"
-                                                       : std::to_string(all) + (all == 1 ? " game" : " games");
-    // Keep the header clear of the search and filter chips. The grid
-    // continues displaying its existing loading placeholders.
-    return text;
+    const bool filtered = m_library->IsOnlyPacks() || !m_library->Search().empty() ||
+                          ThumbnailLibrary::IsCategoryOrRegionFilter(m_library->GetSortMode());
+    // VR has an extra AR chip, so keep both counts in a compact format.
+    // Large desktop collections also use a shorter label to avoid overlap.
+    if (ShowsArChip() || all >= 1000)
+        return filtered ? std::to_string(count) + "/" + std::to_string(all) : std::to_string(all);
+    return filtered ? std::to_string(count) + " of " + std::to_string(all) + " games"
+                    : std::to_string(all) + (all == 1 ? " game" : " games");
 }
 
 std::vector<MenuHint> LibraryPage::Hints() const
@@ -172,6 +170,15 @@ std::vector<MenuHint> LibraryPage::Hints() const
     if (m_sortOpen)
         return {{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Cancel"},
                 {vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"}};
+    if (m_headerCursor >= 0)
+    {
+        std::vector<MenuHint> hints = {{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Games"}};
+        if (m_headerCursor == HeaderSearch && m_library && !m_library->Search().empty())
+            hints.push_back({vbMode ? UiIconId::MapTriggerRight : UiIconId::ButtonY, "Clear search"});
+        else
+            hints.push_back({vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"});
+        return hints;
+    }
     if (m_recentView)
         return {{UiIconId::ButtonA, "Play"},
                 {UiIconId::ButtonB, back},
@@ -200,21 +207,32 @@ void LibraryPage::SetFocused(bool focused)
     if (!focused)
     {
         m_vbSelectPending = false;
+        m_headerCursor = -1;
         DismissOverlay();
     }
     MenuPage::SetFocused(focused);
+    if (focused && m_headerCursor >= 0 && m_grid) m_grid->Unselect();
 }
 
 bool LibraryPage::DismissOverlay()
 {
-    if (!m_sortOpen) return false;
-    m_sortOpen = false;
-    return true;
+    if (m_sortOpen)
+    {
+        m_sortOpen = false;
+        return true;
+    }
+    if (m_headerCursor >= 0)
+    {
+        LeaveHeader();
+        return true;
+    }
+    return false;
 }
 
 void LibraryPage::OnShow()
 {
     m_vbSelectPending = false;
+    m_headerCursor = -1;
     DismissOverlay();
     m_sortPointerConsumed = false;
     if (m_library)
@@ -284,6 +302,29 @@ void LibraryPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float
         return;
     }
     if (m_grid) m_grid->RefreshLabels(); // async metadata/filter sorting may have changed indices
+    const bool up = any(EmuButton_Up) || any(EmuButton_LeftStickUp);
+    const bool down = any(EmuButton_Down) || any(EmuButton_LeftStickDown);
+    if (!m_recentView && m_grid && m_headerCursor >= 0)
+    {
+        // Do not send header actions into the game grid (A must never launch
+        // the previously selected ROM, and Select must not open its details).
+        m_vbSelectPending = false;
+        m_grid->Unselect();
+        m_grid->Update(buttonState, lastButtonState, deltaSeconds);
+        if (!HeaderEnabled(m_headerCursor)) FocusHeader(HeaderCompact);
+        if (down || any(EmuButton_B)) LeaveHeader();
+        else if (any(EmuButton_Left) || any(EmuButton_LeftStickLeft)) MoveHeader(-1);
+        else if (any(EmuButton_Right) || any(EmuButton_LeftStickRight)) MoveHeader(1);
+        else if (any(EmuButton_A)) ActivateHeader();
+        else if (vb ? fresh(DeviceGamepad, EmuButton_RShoulder) : any(EmuButton_Y)) HandleViewShortcut();
+        return;
+    }
+    if (!m_recentView && m_grid && m_grid->Selected && up && m_grid->AtFirstRow())
+    {
+        m_vbSelectPending = false;
+        FocusHeader(HeaderSearch);
+        return;
+    }
     MenuPage::Update(buttonState, lastButtonState, deltaSeconds);
     if (m_sortOpen || !m_grid || !m_grid->Selected || !m_grid->onOptions)
     {
@@ -327,7 +368,7 @@ void LibraryPage::EditSelected()
         m_grid->onOptions(m_grid->SelectedGame());
 }
 
-void LibraryPage::PressExtra() { if (!m_sortOpen) EditSelected(); }
+void LibraryPage::PressExtra() { if (!m_sortOpen && m_headerCursor < 0) EditSelected(); }
 
 void LibraryPage::Play(int game)
 {
@@ -341,6 +382,87 @@ void LibraryPage::Play(int game)
         if (m_appMenu)
             m_appMenu->Hide(); // straight to the game
     }
+}
+
+bool LibraryPage::HeaderEnabled(int chip) const
+{
+    if (m_recentView || !m_grid || chip < 0 || chip >= HeaderCount) return false;
+    if (chip == HeaderAr) return ShowsArChip();
+    if (chip == HeaderView) return !m_grid->IsOverview();
+    return true;
+}
+
+void LibraryPage::HeaderBounds(int chip, float &x, float &w) const
+{
+    const float overviewX = (ShowsArChip() ? kArX : kFilterX) - 4.0f - kOverviewW;
+    switch (chip)
+    {
+    case HeaderSearch: x = overviewX - 4.0f - kSearchW; w = kSearchW; break;
+    case HeaderCompact: x = overviewX; w = kOverviewW; break;
+    case HeaderAr: x = kArX; w = kArW; break;
+    case HeaderPacks: x = kFilterX; w = kFilterW; break;
+    case HeaderSort: x = kSortX; w = kSortW; break;
+    default: x = kChipX; w = kChipW; break;
+    }
+}
+
+void LibraryPage::FocusHeader(int chip)
+{
+    if (!HeaderEnabled(chip)) return;
+    m_headerCursor = chip;
+    m_grid->Unselect();
+}
+
+void LibraryPage::LeaveHeader()
+{
+    m_headerCursor = -1;
+    if (m_grid) m_grid->Select();
+}
+
+void LibraryPage::MoveHeader(int delta)
+{
+    for (int chip = m_headerCursor + delta; chip >= 0 && chip < HeaderCount; chip += delta)
+        if (HeaderEnabled(chip)) { FocusHeader(chip); return; }
+    if (delta < 0 && m_menu.LeftEdge)
+    {
+        m_headerCursor = -1;
+        m_menu.LeftEdge(); // preserve the usual left-edge route to the sidebar
+    }
+}
+
+void LibraryPage::ActivateHeader()
+{
+    switch (m_headerCursor)
+    {
+    case HeaderSearch: OpenSearch(); break;
+    case HeaderCompact: ToggleOverview(); break;
+    case HeaderAr: ToggleAr(); break;
+    case HeaderPacks: ToggleFilter(); break;
+    case HeaderSort: ToggleSort(); break;
+    case HeaderView: ToggleView(); break;
+    default: break;
+    }
+}
+
+void LibraryPage::HandleViewShortcut()
+{
+    if (m_headerCursor == HeaderSearch && m_library && !m_library->Search().empty() && !m_sortOpen)
+    {
+        ApplySearch("");
+        m_returningFromGameDetails = false; // not returning from a page
+        return;
+    }
+    ToggleView();
+}
+
+void LibraryPage::DrawHeaderFocus(UiRenderer &ui, float ox, float oy, float alpha) const
+{
+    if (!HeaderEnabled(m_headerCursor) || m_sortOpen) return;
+    float x = 0.0f, w = 0.0f;
+    HeaderBounds(m_headerCursor, x, w);
+    // A small amber underline leaves the chip's own on/off color intact.
+    ui.DrawQuadRounded(x + 2.0f + ox, kChipY + kChipH + 0.8f + oy, w - 4.0f, 1.0f,
+                       WithAlpha(kMenuSelectionColor, alpha), 0.5f);
 }
 
 void LibraryPage::ToggleView()
@@ -388,7 +510,7 @@ void LibraryPage::ToggleSort()
 {
     if (m_recentView || !m_grid || !m_library)
         return;
-    if (DismissOverlay()) return;
+    if (m_sortOpen) { DismissOverlay(); return; }
     m_sortCursor = 0;
     for (int i = 0; i < kSortCount; ++i)
         if (m_library->GetSortMode() == kSortModes[i]) m_sortCursor = i;
@@ -397,16 +519,18 @@ void LibraryPage::ToggleSort()
 
 void LibraryPage::ApplySort(int index)
 {
-    DismissOverlay();
-    if (index == kSortCount) { OpenSearch(); return; }
-    if (index == kSortCount+1) { ApplySearch(""); m_returningFromGameDetails=false; return; }
-    if (index == kSortCount+2) { ToggleOverview(); return; }
+    m_sortOpen = false;
+    if (index == kSortCount) { ToggleOverview(); return; }
     if (!m_library || !m_grid || index < 0 || index >= kSortCount ||
         m_library->GetSortMode() == kSortModes[index])
         return;
+    const bool filterChanged = ThumbnailLibrary::IsCategoryOrRegionFilter(m_library->GetSortMode()) ||
+                               ThumbnailLibrary::IsCategoryOrRegionFilter(kSortModes[index]);
     m_library->SetSortMode(kSortModes[index]);
-    // Explicit user sorting keeps the screen position, not the old ROM.
+    // A different subset starts at its first game. Ordinary A-Z/score
+    // changes retain the current screen position as before.
     m_grid->RefreshLabels(true);
+    if (filterChanged) m_grid->SetSelectedGame(0, true, false);
     if (m_settings)
     {
         m_settings->librarySortMode = static_cast<int32_t>(m_library->GetSortMode());
@@ -456,8 +580,8 @@ void LibraryPage::DrawSortMenu(UiRenderer &ui, float ox, float oy, float alpha)
         const auto font = selected ? m_resources->cardBoldFont : m_resources->cardFont;
         const auto ink = WithAlpha(selected ? kMenuSelectionColor : kMenuTextColor, alpha);
         const float center = ry + kPopupRow / 2.0f;
-        const char *label = i < kSortCount ? kSortNames[i] : i == kSortCount ? kSearchLabel :
-                            i == kSortCount+1 ? kClearSearch : m_grid->IsOverview() ? "Compact view: Off" : "Compact view: On";
+        const char *label = i < kSortCount ? kSortNames[i] :
+                            m_grid->IsOverview() ? "Compact view: Off" : "Compact view: On";
         const float labelX = split ? cellX + (cellW - ui.GetTextWidth(font, label)) / 2.0f : cellX + 8.0f;
         ui.DrawText(font, label, labelX,
                     center - ui.GetFontPHeight(font) / 2.0f - ui.GetFontPStart(font), 1.0f, ink);
@@ -479,8 +603,7 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
     const float a = fadeProgress;
     if (!m_recentView)
     {
-    // Same search action is accessible from the L/X picker on a physical
-    // controller, so the pointer is never required.
+    // Up from the first grid row reaches these chips on a controller.
     {
         const float overviewX = (ShowsArChip() ? kArX : kFilterX) - 4.0f - kOverviewW + ox;
         const float x = overviewX - 4.0f - kSearchW, y = kChipY + oy;
@@ -547,9 +670,13 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
                           3.4f, 4.6f, a * (packs ? 1.0f : 0.55f));
     }
     // Filtered down to nothing.
-    if (m_library && m_library->Games().empty() && (m_library->IsOnlyPacks() || !m_library->Search().empty()))
+    if (m_library && m_library->Games().empty() &&
+        (m_library->IsOnlyPacks() || !m_library->Search().empty() ||
+         ThumbnailLibrary::IsCategoryOrRegionFilter(m_library->GetSortMode())))
     {
-        const char *text = !m_library->Search().empty() ? "No matching games" : m_library->CheckingPacks() ? kLookingForPacks : kNoPacks;
+        const bool tagOrSearch = !m_library->Search().empty() ||
+                                 ThumbnailLibrary::IsCategoryOrRegionFilter(m_library->GetSortMode());
+        const char *text = tagOrSearch ? "No matching games" : m_library->CheckingPacks() ? kLookingForPacks : kNoPacks;
         const UiFontHandle font = m_resources->bodyFont;
         const float tw = ui.GetTextWidth(font, text);
         ui.DrawText(font, text, kContentX + (kContentWidth - tw) / 2.0f + ox,
@@ -589,6 +716,7 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
         m_resources->icons->Draw(ui, UiIconId::Palette, kChipX + kHalf + (kHalf - kIcon) / 2.0f + ox,
                                  kChipY + (kChipH - kIcon) / 2.0f + oy, kIcon, viewAlpha, list ? kMenuDimTextColor : kMenuSelectionColor);
     }
+    DrawHeaderFocus(ui, ox, oy, a);
     DrawSortMenu(ui, ox, oy, a);
 }
 
@@ -608,6 +736,12 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
         else if (pointer.clicked) { m_sortPointerConsumed = true; DismissOverlay(); }
         return;
     }
+    // Actual pointer activity takes over from controller header focus.
+    // A stationary laser must not cancel it.
+    if (m_headerCursor >= 0 && (pointer.clicked ||
+        ((pointer.moved || pointer.dragging || pointer.longPressed || pointer.scroll != 0.0f) &&
+         pointer.y >= kContentTop && pointer.y <= kContentBottom)))
+        LeaveHeader();
     const float overviewX = (ShowsArChip() ? kArX : kFilterX) - 4.0f - kOverviewW;
     const float searchX = overviewX - 4.0f - kSearchW;
     if (!m_recentView && m_grid && pointer.clicked && pointer.x >= overviewX && pointer.x <= overviewX+kOverviewW &&
@@ -627,12 +761,14 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
     if (!m_recentView && ShowsArChip() && pointer.clicked && pointer.x >= kArX && pointer.x <= kArX + kArW && pointer.y >= kChipY &&
         pointer.y <= kChipY + kChipH)
     {
+        m_sortPointerConsumed = true;
         ToggleAr();
         return;
     }
     if (!m_recentView && m_grid && pointer.clicked && pointer.x >= kFilterX && pointer.x <= kFilterX + kFilterW && pointer.y >= kChipY &&
         pointer.y <= kChipY + kChipH)
     {
+        m_sortPointerConsumed = true;
         const bool wantPacks = pointer.x >= kFilterX + kFilterW / 2.0f;
         if (m_library && wantPacks != m_library->IsOnlyPacks())
             ToggleFilter();
@@ -641,12 +777,14 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
     if (!m_recentView && m_grid && pointer.clicked && pointer.x >= kSortX && pointer.x <= kSortX + kSortW && pointer.y >= kChipY &&
         pointer.y <= kChipY + kChipH)
     {
+        m_sortPointerConsumed = true;
         ToggleSort();
         return;
     }
     if (m_grid && pointer.clicked && pointer.x >= kChipX && pointer.x <= kChipX + kChipW && pointer.y >= kChipY &&
         pointer.y <= kChipY + kChipH)
     {
+        m_sortPointerConsumed = true;
         if (m_grid->IsOverview()) return;
         const bool wantList = pointer.x < kChipX + kChipW / 2.0f;
         if (wantList != m_grid->IsListView())

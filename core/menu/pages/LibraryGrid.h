@@ -29,6 +29,7 @@ public:
     std::function<void(int game)> onOptions;
 
     int SelectedGame() const { return m_selected; }
+    bool AtFirstRow() const { return Count() == 0 || m_selected < Columns(); }
     void SetSelectedGame(int index, bool instant, bool followRom = true);
     bool IsListView() const { return m_listView && !m_overview; }
     bool IsOverview() const { return m_overview; }

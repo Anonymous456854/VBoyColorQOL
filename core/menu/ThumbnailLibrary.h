@@ -115,6 +115,11 @@ public:
     void SetSearch(const std::string &query);
     const std::string &Search() const { return m_search; }
     SortMode GetSortMode() const { return m_sortMode; }
+    static bool IsCategoryOrRegionFilter(SortMode mode)
+    {
+        return mode == SortMode::US || mode == SortMode::JP || mode == SortMode::Official ||
+               mode == SortMode::Unreleased || mode == SortMode::Homebrew;
+    }
     void SetSortRecent(bool recent) { SetSortMode(recent ? SortMode::Recent : SortMode::Az); }
     bool IsSortRecent() const { return m_sortMode == SortMode::Recent; }
     // Dedicated Recently played sidebar page. Uses the existing recent.txt

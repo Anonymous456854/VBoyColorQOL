@@ -754,14 +754,24 @@ void ThumbnailLibrary::Sort()
         const auto it = recentRanks.find(name);
         return it == recentRanks.end() ? static_cast<int>(m_recent.size()) : it->second;
     };
-    // (with only the games with a pack, the others go last - not shown)
+    // All active Library filters combine; nonmatching entries remain stored
+    // after the visible prefix, so switching filters never discards metadata.
     auto hidden = [this, &recentRank](const Game &game)
     {
         // A standalone Recently played tab lists ONLY historical entries.
         // The Library's own color-pack filter does not hide them here.
         if (m_recentView)
             return recentRank(game.rom.name) >= static_cast<int>(m_recent.size());
-        return !game.searchMatches || (m_onlyPacks && !game.hasPack);
+        if (!game.searchMatches || (m_onlyPacks && !game.hasPack)) return true;
+        switch (m_sortMode)
+        {
+        case SortMode::US: return game.region != Region::US;
+        case SortMode::JP: return game.region != Region::JP;
+        case SortMode::Official: return game.tag != Tag::Official;
+        case SortMode::Unreleased: return game.tag != Tag::Unreleased;
+        case SortMode::Homebrew: return game.tag != Tag::Homebrew;
+        default: return false;
+        }
     };
     std::stable_sort(m_games.begin(), m_games.end(), [&](const Game &a, const Game &b)
                      {

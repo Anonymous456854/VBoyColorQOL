@@ -144,6 +144,14 @@ namespace
     void DrawSelectedFrame(UiRenderer &ui, float x, float y, float w, float h, float radius, float alpha)
     {
         constexpr float edge = 0.8f;
+        // Two narrow, low-opacity edge halos, entirely within the existing
+        // 7-unit card gap. Never draw a second amber outline on the cover.
+        for (int layer = 2; layer >= 1; --layer)
+        {
+            const float d = layer * 0.7f;
+            ui.DrawQuadRounded(x - d, y - d, w + 2 * d, h + 2 * d,
+                               WithAlpha({1.0f, 0.79f, 0.34f, layer == 2 ? 0.045f : 0.09f}, alpha), radius + d);
+        }
         ui.DrawQuadRounded(x, y, w, h, WithAlpha(kMenuSelectionColor, alpha), radius);
         ui.DrawQuadRounded(x + edge, y + edge, w - 2 * edge, h - 2 * edge,
                            WithAlpha(kMenuCardColor, alpha), std::max(0.0f, radius - edge));
@@ -530,10 +538,11 @@ void LibraryGrid::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha
                 DrawCompactSelection(ui, x + 0.25f, y + 0.25f, cardW - 0.5f, rowH - 1.5f, alpha);
             else if (sel)
                 DrawSelectedFrame(ui, x - 1.0f, y - 1.5f, cardW + 2.0f, thumbH + 24.0f, 4.0f, alpha);
-            // The compact frame is the selection indicator; avoid a second
-            // amber outline hugging the cover in that mode.
-            ui.DrawQuadRounded(tx - 0.6f, ty - 0.6f, tw + 1.2f, thumbH + 1.2f,
-                               WithAlpha(sel && !m_overview ? kMenuSelectionColor : kMenuLineColor, alpha), radius + 0.6f);
+            // Only the outer frame highlights a selected normal card.
+            // Compact and unselected cards keep their neutral art border.
+            if (!sel || m_overview)
+                ui.DrawQuadRounded(tx - 0.6f, ty - 0.6f, tw + 1.2f, thumbH + 1.2f,
+                                   WithAlpha(kMenuLineColor, alpha), radius + 0.6f);
         }
         if (game.ready)
             ui.DrawImageRounded(game.texture, tx, ty, tw, thumbH, radius, alpha);
