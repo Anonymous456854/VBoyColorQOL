@@ -896,7 +896,7 @@ void MenuList::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha)
             DrawSelectionFrame(ui, x, y, w, h, 5.0f, alpha, kMenuCardColor);
 
         const UiFontHandle labelFont = sel ? m_boldFont : m_font;
-        const XrColor4f textColor = WithAlpha(sel ? SelectionColor : entry.dim ? kMenuDimTextColor : Color, alpha);
+        const XrColor4f textColor = WithAlpha(sel || entry.accent ? SelectionColor : entry.dim ? kMenuDimTextColor : Color, alpha);
         const XrColor4f dimColor = WithAlpha(sel ? XrColor4f{1.0f, 0.79f, 0.34f, 0.7f} : kMenuDimTextColor, alpha);
         const float centerY = y + h / 2.0f;
         const bool hasIcon = m_icons && entry.icon != UiIconId::None;

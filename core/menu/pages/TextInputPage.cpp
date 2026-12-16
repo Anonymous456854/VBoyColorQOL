@@ -26,6 +26,7 @@ namespace
     enum Special
     {
         KeyChar,
+        KeyField,
         KeyShift,
         KeySymbols,
         KeySpace,
@@ -77,10 +78,16 @@ public:
     std::vector<std::vector<Key>> Rows() const
     {
         std::vector<std::vector<Key>> rows;
-        if (HasTools())
         {
             std::vector<Key> tools;
             const float fieldRight = kContentX + FieldWidth();
+            Key field;
+            field.kind = KeyField;
+            field.x = kContentX;
+            field.y = kFieldY;
+            field.w = FieldWidth() - (m_page.m_hidden ? kEyeW : 0.0f);
+            field.h = kFieldH;
+            tools.push_back(field);
             if (m_page.m_hidden)
             {
                 Key eye;
@@ -175,6 +182,10 @@ public:
     {
         switch (key.kind)
         {
+        case KeyField:
+            m_editField = !m_editField;
+            m_blink = 0;
+            break;
         case KeyShift:
             m_shift = !m_shift;
             m_symbols = false;
@@ -193,6 +204,7 @@ public:
             break;
         case KeyReveal:
             m_page.m_reveal = !m_page.m_reveal;
+            m_page.m_textLayoutDirty = true;
             break;
         case KeyCopy:
             m_page.Copy();
@@ -217,6 +229,7 @@ public:
     // Up/Down: to the key in the next row nearest the one now.
     void MoveRow(int dir)
     {
+        m_editField = false;
         const auto rows = Rows();
         const Key &now = rows[m_row][m_col];
         const float center = now.x + now.w / 2.0f;
@@ -248,12 +261,14 @@ public:
     }
     int PressedLeft() override
     {
+        if (m_editField) { m_page.MoveCaret(-1); return 1; }
         const auto rows = Rows();
         m_col = (m_col + static_cast<int>(rows[m_row].size()) - 1) % static_cast<int>(rows[m_row].size());
         return 1; // (wraps around - never out to the sidebar)
     }
     int PressedRight() override
     {
+        if (m_editField) { m_page.MoveCaret(1); return 1; }
         const auto rows = Rows();
         m_col = (m_col + 1) % static_cast<int>(rows[m_row].size());
         return 1;
@@ -268,7 +283,8 @@ public:
     void ResetSelection() override
     {
         m_shift = m_symbols = false;
-        m_row = HasTools() ? 2 : 1; // (on the q)
+        m_editField = false;
+        m_row = 2; // (on the q; field row always present)
         m_col = 0;
     }
 
@@ -288,7 +304,21 @@ public:
                     m_col = c;
                 }
                 if (pointer.clicked)
-                    Press(k);
+                {
+                    if (k.kind == KeyField)
+                    {
+                        m_editField = true;
+                        RefreshTextLayout();
+                        const float hit = pointer.x - kContentX - 8.0f + m_scroll;
+                        size_t best = 0;
+                        for (size_t j = 1; j < m_widths.size(); ++j)
+                            if (std::abs(m_widths[j] - hit) < std::abs(m_widths[best] - hit)) best = j;
+                        m_page.m_caret = m_boundaries[best];
+                        m_page.m_textLayoutDirty = true;
+                        m_blink = 0;
+                    }
+                    else { m_editField = false; Press(k); }
+                }
                 return true;
             }
         return false;
@@ -305,29 +335,23 @@ public:
     {
         const UiFontHandle body = m_res.bodyFont, bold = m_res.bodyBoldFont;
 
-        // The field: the text (or dots), the end of it in view, and a caret.
+        // Cached UTF-8 caret positions and a scrolling visible substring.
+        RefreshTextLayout();
         const float fx = kContentX + offsetX, fy = kFieldY + offsetY, fw = FieldWidth();
+        const bool fieldSelected = Selected && m_row == 0 && m_col == 0;
         ui.DrawQuadRounded(fx, fy, fw, kFieldH, WithAlpha(kMenuCardColor, alpha), kCardRadius);
-        ui.DrawQuadRounded(fx, fy + kFieldH - 1.2f, fw, 1.2f, WithAlpha(kMenuSelectionColor, alpha * 0.8f), 0.6f);
-        std::string shown;
-        if (m_page.m_hidden && !m_page.m_reveal)
-            for (size_t i = 0; i < CharCount(m_page.m_text); ++i)
-                shown += "\xE2\x80\xA2";
-        else
-            shown = m_page.m_text;
-        const float room = fw - 16.0f - (m_page.m_hidden ? kEyeW : 0.0f);
-        while (!shown.empty() && ui.GetTextWidth(body, shown) > room)
-        {
-            size_t cut = 1;
-            while (cut < shown.size() && (static_cast<unsigned char>(shown[cut]) & 0xC0) == 0x80)
-                ++cut;
-            shown.erase(0, cut);
-        }
+        ui.DrawQuadRounded(fx, fy + kFieldH - 1.2f, fw, 1.2f,
+                           WithAlpha(fieldSelected ? kMenuSelectionColor : kMenuLineColor, alpha), 0.6f);
+        if (fieldSelected)
+            ui.DrawQuadRounded(fx, fy, fw - (m_page.m_hidden ? kEyeW : 0.0f), 1.0f,
+                               WithAlpha(kMenuSelectionColor, alpha), 0.5f);
         const float textX = fx + 8.0f, centerY = fy + kFieldH / 2.0f;
-        ui.DrawText(body, shown, textX, TextY(ui, body, centerY), 1.0f, WithAlpha(kMenuTextColor, alpha));
+        ui.SetClipRect(textX, fy + 1.0f, TextRoom(), kFieldH - 2.0f);
+        ui.DrawText(body, m_shown, textX - m_scroll, TextY(ui, body, centerY), 1.0f, WithAlpha(kMenuTextColor, alpha));
         if (std::fmod(m_blink, 1.0f) < 0.6f)
-            ui.DrawQuad(textX + ui.GetTextWidth(body, shown) + 1.0f, centerY - 5.0f, 0.9f, 10.0f,
+            ui.DrawQuad(textX + m_caretWidth - m_scroll, centerY - 5.0f, 0.9f, 10.0f,
                         WithAlpha(kMenuSelectionColor, alpha));
+        ui.ClearClipRect();
 
         // The keys.
         const auto rows = Rows();
@@ -335,6 +359,7 @@ public:
             for (int c = 0; c < static_cast<int>(rows[r].size()); ++c)
             {
                 const Key &k = rows[r][c];
+                if (k.kind == KeyField) continue;
                 const float x = k.x + offsetX, y = k.y + offsetY;
                 const bool sel = Selected && r == m_row && c == m_col;
                 if (k.kind == KeyReveal)
@@ -391,6 +416,35 @@ public:
         }
     }
 
+    float TextRoom() const { return FieldWidth() - 16.0f - (m_page.m_hidden ? kEyeW : 0.0f); }
+    void RefreshTextLayout()
+    {
+        if (!m_page.m_textLayoutDirty || !m_page.m_ui) return;
+        m_page.m_textLayoutDirty = false;
+        m_boundaries = {0};
+        m_widths = {0.0f};
+        m_shown.clear();
+        const auto &text = m_page.m_text;
+        for (size_t begin = 0; begin < text.size();)
+        {
+            size_t end = begin + 1;
+            while (end < text.size() && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) ++end;
+            if (m_page.m_hidden && !m_page.m_reveal) m_shown += "\xE2\x80\xA2";
+            else m_shown.append(text, begin, end - begin);
+            m_boundaries.push_back(end);
+            m_widths.push_back(m_page.m_ui->GetTextWidth(m_res.bodyFont, m_shown));
+            begin = end;
+        }
+        const auto it = std::lower_bound(m_boundaries.begin(), m_boundaries.end(), m_page.m_caret);
+        const size_t index = std::min(static_cast<size_t>(it - m_boundaries.begin()), m_widths.size() - 1);
+        m_caretWidth = m_widths[index];
+        const float room = std::max(1.0f, TextRoom() - 2.0f);
+        if (m_caretWidth < m_scroll) m_scroll = m_caretWidth;
+        if (m_caretWidth > m_scroll + room) m_scroll = m_caretWidth - room;
+        m_scroll = std::clamp(m_scroll, 0.0f, std::max(0.0f, m_widths.back() - room));
+    }
+    bool EditingField() const { return m_editField; }
+
     static size_t CharCount(const std::string &utf8)
     {
         size_t n = 0;
@@ -404,6 +458,11 @@ public:
     const UiMenuResources &m_res;
     int m_row = 1, m_col = 0;
     bool m_shift = false, m_symbols = false;
+    bool m_editField = false;
+    std::vector<size_t> m_boundaries;
+    std::vector<float> m_widths;
+    std::string m_shown;
+    float m_scroll = 0.0f, m_caretWidth = 0.0f;
     float m_blink = 0;
 };
 
@@ -447,7 +506,7 @@ void TextInputPage::Init(UiRenderer &ui, const UiMenuResources &resources)
 std::vector<MenuHint> TextInputPage::Hints() const
 {
     const bool vb = m_res && m_res->settings && m_res->settings->virtualBoyControllerMode;
-    return {{UiIconId::ButtonA, "Type"}, {vb ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Delete"},
+    return {{UiIconId::ButtonA, m_keyboard && m_keyboard->EditingField() ? "Edit" : "Type"}, {vb ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Delete"},
             {vb ? UiIconId::MapTriggerRight : UiIconId::ButtonY, "Shift"}, {UiIconId::ButtonB, "Back"}};
 }
 
@@ -456,6 +515,9 @@ void TextInputPage::Open(const std::string &title, const std::string &text, bool
 {
     m_title = title;
     m_text = text;
+    m_caret = m_text.size();
+    m_textLayoutDirty = true;
+    if (m_ui && m_res) m_ui->EnsureGlyphsForText(m_res->bodyFont, m_text);
     m_hidden = hidden;
     m_reveal = false;
     m_noticeTime = 0;
@@ -471,7 +533,9 @@ void TextInputPage::TypeText(const std::string &utf8)
 {
     if (m_text.size() + utf8.size() <= kMaxBytes)
     {
-        m_text += utf8;
+        m_text.insert(m_caret, utf8);
+        m_caret += utf8.size();
+        m_textLayoutDirty = true;
         if (m_ui && m_res) // (a real keyboard's accented letters too)
             m_ui->EnsureGlyphsForText(m_res->bodyFont, utf8);
     }
@@ -479,15 +543,28 @@ void TextInputPage::TypeText(const std::string &utf8)
         m_keyboard->m_blink = 0;
 }
 
+void TextInputPage::MoveCaret(int direction)
+{
+    if (direction < 0 && m_caret > 0)
+    {
+        --m_caret;
+        while (m_caret > 0 && (static_cast<unsigned char>(m_text[m_caret]) & 0xC0) == 0x80) --m_caret;
+    }
+    else if (direction > 0 && m_caret < m_text.size())
+    {
+        ++m_caret;
+        while (m_caret < m_text.size() && (static_cast<unsigned char>(m_text[m_caret]) & 0xC0) == 0x80) ++m_caret;
+    }
+    m_textLayoutDirty = true;
+    if (m_keyboard) m_keyboard->m_blink = 0;
+}
+
 void TextInputPage::TypeBackspace()
 {
-    // (a whole character, however many bytes)
-    while (!m_text.empty() && (static_cast<unsigned char>(m_text.back()) & 0xC0) == 0x80)
-        m_text.pop_back();
-    if (!m_text.empty())
-        m_text.pop_back();
-    if (m_keyboard)
-        m_keyboard->m_blink = 0;
+    const size_t end = m_caret;
+    MoveCaret(-1);
+    m_text.erase(m_caret, end - m_caret);
+    m_textLayoutDirty = true;
 }
 
 void TextInputPage::TypeEnter() { Finish(); }
@@ -539,11 +616,7 @@ void TextInputPage::Paste()
         Notice("The field is full");
         return;
     }
-    m_text += line;
-    if (m_ui && m_res)
-        m_ui->EnsureGlyphsForText(m_res->bodyFont, line);
-    if (m_keyboard)
-        m_keyboard->m_blink = 0;
+    TypeText(line);
     Notice("Pasted");
 }
 

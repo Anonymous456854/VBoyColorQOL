@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild7 (development branch, not a published release)
+
+- Shared controller preset collection and import/export in roms/Controller Presets, with legacy migration and compatible cross-app mapping application.
+- Move VB first-use warning into Controller presets; remove duplicate Settings toggle. Successful apply status uses amber.
+- Restore header focus after search; Down returns to the grid instead of B. Editable scrolling UTF-8 text caret with controller and pointer support.
+- Dev ZIP suffix devbuild7; in-app version and settings format unchanged.
+
 ## devbuild6 (development branch, not a published release)
 
 - VB text-entry L/R shortcuts and labels; mode-based button labels and reset defaults independent of adapter connection.

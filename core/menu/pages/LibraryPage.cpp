@@ -172,7 +172,7 @@ std::vector<MenuHint> LibraryPage::Hints() const
                 {vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"}};
     if (m_headerCursor >= 0)
     {
-        std::vector<MenuHint> hints = {{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Games"}};
+        std::vector<MenuHint> hints = {{UiIconId::ButtonA, "Select"}};
         if (m_headerCursor == HeaderSearch && m_library && !m_library->Search().empty())
             hints.push_back({vbMode ? UiIconId::MapTriggerRight : UiIconId::ButtonY, "Clear search"});
         else
@@ -221,11 +221,8 @@ bool LibraryPage::DismissOverlay()
         m_sortOpen = false;
         return true;
     }
-    if (m_headerCursor >= 0)
-    {
-        LeaveHeader();
-        return true;
-    }
+    // B on the header is deliberately inert. Down returns to the grid.
+    if (m_headerCursor >= 0) return true;
     return false;
 }
 
@@ -251,6 +248,11 @@ void LibraryPage::OnShow()
     // otherwise the running game can force a jump to the bottom of the list.
     const bool fromDetails = m_returningFromGameDetails;
     m_returningFromGameDetails = false;
+    if (m_restoreSearchFocus)
+    {
+        m_restoreSearchFocus = false;
+        FocusHeader(HeaderSearch);
+    }
     if (!fromDetails && m_grid && m_emulator && m_library)
     {
         const int index = m_library->IndexOf(m_emulator->RomName());
@@ -312,7 +314,7 @@ void LibraryPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float
         m_grid->Unselect();
         m_grid->Update(buttonState, lastButtonState, deltaSeconds);
         if (!HeaderEnabled(m_headerCursor)) FocusHeader(HeaderCompact);
-        if (down || any(EmuButton_B)) LeaveHeader();
+        if (down) LeaveHeader();
         else if (any(EmuButton_Left) || any(EmuButton_LeftStickLeft)) MoveHeader(-1);
         else if (any(EmuButton_Right) || any(EmuButton_LeftStickRight)) MoveHeader(1);
         else if (any(EmuButton_A)) ActivateHeader();
@@ -542,6 +544,7 @@ void LibraryPage::ApplySort(int index)
 void LibraryPage::OpenSearch()
 {
     if (m_recentView || !m_library || !searchInputPage) return;
+    m_restoreSearchFocus = m_headerCursor == HeaderSearch;
     searchInputPage->back=this;
     searchInputPage->sidebarItem=sidebarItem;
     m_returningFromGameDetails=true; // preserve current selection if the keyboard is canceled

@@ -15,16 +15,6 @@
 
 namespace
 {
-constexpr float kWarningX = kContentX + 12.0f, kWarningW = kContentWidth - 24.0f;
-constexpr float kWarningY = 64.0f, kWarningH = 111.0f;
-constexpr float kWarningButtonY = kWarningY + 86.0f, kWarningButtonW = 78.0f;
-constexpr float kWarningNoX = kWarningX + 40.0f, kWarningYesX = kWarningX + kWarningW - 40.0f - kWarningButtonW;
-constexpr const char *kWarningLines[] = {
-    "This mode is for a real Virtual Boy controller with the",
-    "Gamer-Pro Advanced (GPA) USB adapter.",
-    "Other adapters have not been tested. Do not use this",
-    "mode with other controllers; use standard mode instead.",
-    "Are you sure you want to continue?"};
 std::string FormatFloat(const char *prefix, float value, int precision = 3, const char *suffix = "")
 {
     char buf[48];
@@ -164,15 +154,6 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         list->AddEntry("Controller presets", [this](MenuItem *) {
             if (controllerPresetsPage) Navigate(controllerPresetsPage, 1);
         }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
-    // Retain the original toggle as a shortcut to the protected VB mode.
-    if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
-    {
-        auto mode = list->AddEntry("Virtual Boy controller mode", [this](MenuItem *)
-        {
-            RequestControllerMode();
-        }, nullptr, nullptr, kIconVirtualBoyController);
-        mode->toggle = [this]() { return m_settings && m_settings->virtualBoyControllerMode; };
-    }
     // (a flat window or phone has no screen to place)
     if (resources.buttonMappingProfile == ButtonMappingProfile::Vr)
         list->AddEntry("Adjust screen", [this](MenuItem *)
@@ -356,26 +337,7 @@ std::string SettingsPage::Subtitle() const
 
 void SettingsPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float deltaSeconds)
 {
-    if (m_warningPointerConsumed)
-    {
-        m_warningPointerConsumed = false;
-        return;
-    }
-    if (m_controllerWarning)
-    {
-        using namespace ButtonMapper;
-        auto fresh = [&](int device, int button) {
-            return (buttonState[device] & ButtonMapping[button]) && !(lastButtonState[device] & ButtonMapping[button]);
-        };
-        auto any = [&](int button) { return fresh(DeviceGamepad, button) || fresh(DeviceLeftTouch, button) || fresh(DeviceRightTouch, button); };
-        if (any(EmuButton_B)) FinishControllerWarning(false);
-        else if (any(EmuButton_A)) FinishControllerWarning(m_warningYes);
-        else if (any(EmuButton_Left) || fresh(DeviceGamepad, EmuButton_LeftStickLeft)) m_warningYes = false;
-        else if (any(EmuButton_Right) || fresh(DeviceGamepad, EmuButton_LeftStickRight)) m_warningYes = true;
-        return;
-    }
     MenuPage::Update(buttonState, lastButtonState, deltaSeconds);
-    if (m_controllerWarning) return;
     if (m_rebuildEntry && m_library)
     {
         const char *value = m_library->Remaining() > 0 ? "Making..." : "";
@@ -548,114 +510,8 @@ void SettingsPage::RefreshVrControllerLabel()
         m_vrControllersEntry->SetText(m_settings->virtualBoyControllerMode ? "VR hand controllers" : "VR laser pointer");
 }
 
-void SettingsPage::SelectVirtualBoyPreset()
-{
-    if (m_settings && !m_settings->virtualBoyControllerMode) RequestControllerMode();
-}
-
-void SettingsPage::RequestControllerMode()
-{
-    if (m_settings->virtualBoyControllerMode)
-    {
-        m_settings->SetControllerMode(false);
-    }
-    else if (!m_settings->virtualBoyModeWarningAccepted)
-    {
-        m_controllerWarning = true;
-        m_warningYes = false; // safe default
-        return;
-    }
-    else
-        m_settings->SetControllerMode(true);
-    RefreshVrControllerLabel();
-    m_settings->Save(*m_platform);
-}
-
-void SettingsPage::FinishControllerWarning(bool yes)
-{
-    if (!m_controllerWarning) return;
-    m_controllerWarning = false;
-    if (yes)
-    {
-        m_settings->virtualBoyModeWarningAccepted = true;
-        m_settings->SetControllerMode(true);
-        RefreshVrControllerLabel();
-        m_settings->Save(*m_platform);
-    }
-}
-
-bool SettingsPage::DismissOverlay()
-{
-    if (!m_controllerWarning) return false;
-    FinishControllerWarning(false);
-    return true;
-}
-
-void SettingsPage::SetFocused(bool focused)
-{
-    if (!focused) DismissOverlay();
-    MenuPage::SetFocused(focused);
-}
-
-std::vector<MenuHint> SettingsPage::Hints() const
-{
-    return m_controllerWarning ? std::vector<MenuHint>{{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Cancel"}} : MenuPage::Hints();
-}
-
-void SettingsPage::HandlePointer(const MenuPointer &pointer)
-{
-    if (!m_controllerWarning)
-    {
-        MenuPage::HandlePointer(pointer);
-        if (m_controllerWarning && pointer.clicked) m_warningPointerConsumed = true;
-        return;
-    }
-    if (pointer.y >= kWarningButtonY && pointer.y < kWarningButtonY + 17.0f)
-    {
-        const bool no = pointer.x >= kWarningNoX && pointer.x < kWarningNoX + kWarningButtonW;
-        const bool yes = pointer.x >= kWarningYesX && pointer.x < kWarningYesX + kWarningButtonW;
-        if ((no || yes) && (pointer.moved || pointer.clicked)) m_warningYes = yes;
-        if ((no || yes) && pointer.clicked)
-        {
-            m_warningPointerConsumed = true;
-            FinishControllerWarning(yes);
-        }
-    }
-}
-
-void SettingsPage::Draw(UiRenderer &ui, int dx, int dy, float progress, float dist, float a)
-{
-    MenuPage::Draw(ui, dx, dy, progress, dist, a);
-    if (!m_controllerWarning || !m_resources) return;
-    const float ox = dx * progress * dist, oy = dy * progress * dist;
-    auto fade = [a](XrColor4f c) { c.a *= a; return c; };
-    const float x = kWarningX + ox, y = kWarningY + oy;
-    ui.DrawQuad(kContentX + ox, kContentTop + oy, kContentWidth, kContentHeight, {0.02f,0.02f,0.03f,0.72f*a});
-    ui.DrawQuadRounded(x-1, y-1, kWarningW+2, kWarningH+2, fade(kMenuLineColor), 6.0f);
-    ui.DrawQuadRounded(x, y, kWarningW, kWarningH, fade(kMenuSidebarColor), 5.0f);
-    auto centered = [&](UiFontHandle font, const char *text, float cx, float cy, XrColor4f ink)
-    {
-        const float tw = ui.GetTextWidth(font, text);
-        const float scale = tw > kWarningW-16.0f ? (kWarningW-16.0f)/tw : 1.0f;
-        ui.DrawText(font, text, cx-tw*scale/2, cy-(ui.GetFontPHeight(font)/2+ui.GetFontPStart(font))*scale, scale, fade(ink));
-    };
-    centered(m_resources->bodyBoldFont, "Virtual Boy controller mode", x+kWarningW/2, y+11, kMenuSelectionColor);
-    for (int i = 0; i < 5; ++i)
-        centered(m_resources->cardFont, kWarningLines[i], x+kWarningW/2, y+26+i*11, kMenuTextColor);
-    for (int i = 0; i < 2; ++i)
-    {
-        const bool yes = i == 1, selected = yes == m_warningYes;
-        const float bx = (yes ? kWarningYesX : kWarningNoX) + ox, by = kWarningButtonY + oy;
-        ui.DrawQuadRounded(bx, by, kWarningButtonW, 17, fade(selected ? kMenuSelectionFillColor : kMenuCardColor), 4);
-        centered(selected ? m_resources->bodyBoldFont : m_resources->bodyFont, yes ? "Yes" : "No",
-                 bx+kWarningButtonW/2, by+8.5f, selected ? kMenuSelectionColor : kMenuTextColor);
-    }
-}
-
 void SettingsPage::OnShow()
 {
-    DismissOverlay();
-    m_warningPointerConsumed = false;
     RefreshLabels(false); // (a game's own colors may have loaded since)
 }
 

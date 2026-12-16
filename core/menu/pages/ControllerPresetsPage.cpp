@@ -3,6 +3,7 @@
 #include "menu/pages/TextInputPage.h"
 #include "io/Platform.h"
 #include "input/ButtonMapping.h"
+#include "menu/pages/AppMenuLayout.h"
 #include <algorithm>
 #include <cctype>
 #include <iomanip>
@@ -11,6 +12,17 @@
 namespace
 {
     using namespace ButtonMapper;
+constexpr float kWarningX = kContentX + 12.0f, kWarningW = kContentWidth - 24.0f;
+constexpr float kWarningY = 64.0f, kWarningH = 111.0f;
+constexpr float kWarningButtonY = kWarningY + 86.0f, kWarningButtonW = 78.0f;
+constexpr float kWarningNoX = kWarningX + 40.0f, kWarningYesX = kWarningX + kWarningW - 40.0f - kWarningButtonW;
+constexpr const char *kWarningLines[] = {
+    "This mode is for a real Virtual Boy controller with the",
+    "Gamer-Pro Advanced (GPA) USB adapter.",
+    "Other adapters have not been tested. Do not use this",
+    "mode with other controllers; use standard mode instead.",
+    "Are you sure you want to continue?"};
+
     constexpr size_t kMaxBytes = 65536;
     std::string Fold(std::string s)
     {
@@ -54,19 +66,19 @@ namespace
 
 std::string ControllerPresetsPage::CollectionFile() const
 {
-    return m_vr ? "controller-presets-vr.txt" : "controller-presets.txt";
+    return "Controller Presets/controller-presets.txt";
 }
 std::string ControllerPresetsPage::TransferFile(bool importing) const
 {
-    return std::string(importing ? "controller-preset-import" : "controller-preset-export") + (m_vr ? "-vr.txt" : ".txt");
+    return importing ? "Controller Presets/controller-preset-import.txt" : "Controller Presets/controller-preset-export.txt";
 }
 std::string ControllerPresetsPage::Serialize(const std::vector<Preset> &items) const
 {
     std::ostringstream out;
-    out << "VBoyColorQOL-controller-presets 1 " << (m_vr ? "vr" : "desktop") << ' ' << items.size() << '\n';
+    out << "VBoyColorQOL-controller-presets 2 shared " << items.size() << '\n';
     for (const auto &p : items)
     {
-        out << std::quoted(p.name) << '\n';
+        out << (p.vr ? "vr" : "desktop") << ' ' << std::quoted(p.name) << '\n';
         for (const auto &pair : p.buttons) for (const auto &b : pair.Buttons) WriteBinding(out, b);
         out << '\n';
         for (const auto &pair : p.menuXY) for (const auto &b : pair.Buttons) WriteBinding(out, b);
@@ -83,17 +95,22 @@ bool ControllerPresetsPage::Parse(const std::string &text, std::vector<Preset> &
     std::string magic, platform;
     int version = 0, count = 0;
     if (!(in >> magic >> version >> platform >> count) || magic != "VBoyColorQOL-controller-presets" ||
-        version != 1 || platform != (m_vr ? "vr" : "desktop") || count < 0 || count > int(kMaxPresets)) return false;
+        !((version == 1 && (platform == "vr" || platform == "desktop")) || (version == 2 && platform == "shared")) ||
+        count < 0 || count > int(kMaxPresets)) return false;
     std::vector<Preset> parsed;
     for (int i = 0; i < count; ++i)
     {
         Preset p;
+        std::string origin = platform;
+        if (version == 2 && !(in >> origin)) return false;
+        if (origin != "vr" && origin != "desktop") return false;
+        p.vr = origin == "vr";
         if (!(in >> std::quoted(p.name)) || !ValidName(p.name)) return false;
         for (const auto &old : parsed) if (Fold(old.name) == Fold(p.name)) return false;
         for (auto &pair : p.buttons) for (auto &b : pair.Buttons)
-            if (!ReadBinding(in, b, false, m_vr)) return false;
+            if (!ReadBinding(in, b, false, p.vr)) return false;
         for (auto &pair : p.menuXY) for (auto &b : pair.Buttons)
-            if (!ReadBinding(in, b, true, m_vr)) return false;
+            if (!ReadBinding(in, b, true, p.vr)) return false;
         for (const auto &x : p.menuXY[0].Buttons)
             for (const auto &y : p.menuXY[1].Buttons)
                 if (x.IsSet && y.IsSet && x.ButtonIndex == y.ButtonIndex) return false;
@@ -117,11 +134,23 @@ bool ControllerPresetsPage::Commit(const std::vector<Preset> &items)
     const auto text = Serialize(items);
     std::vector<Preset> validated;
     if (!Parse(text, validated)) { Status("Invalid preset data - not saved"); return false; }
-    if (!m_platform->WriteRomsFile(CollectionFile(), true, text.data(), text.size()))
+    // Recheck on explicit writes only. Avoid overwriting changes made
+    // by the other app since this page was opened (not a cross-app lock).
+    if (m_platform->RomsFileExists(CollectionFile(), false) != m_collectionExists ||
+        m_platform->ReadRomsFile(CollectionFile(), false) != m_collectionBytes)
+    {
+        LoadCollection();
+        Status("Presets changed in other app - try again");
+        Refresh();
+        return false;
+    }
+    if (!m_platform->WriteRomsFile(CollectionFile(), false, text.data(), text.size()))
     {
         Status("Could not save presets"); return false;
     }
     m_presets = std::move(validated);
+    m_collectionExists = true;
+    m_collectionBytes.assign(text.begin(), text.end());
     return true;
 }
 bool ControllerPresetsPage::NameAvailable(const std::string &name, int except) const
@@ -133,7 +162,7 @@ bool ControllerPresetsPage::NameAvailable(const std::string &name, int except) c
 }
 ControllerPresetsPage::Preset ControllerPresetsPage::Snapshot(const std::string &name) const
 {
-    Preset p; p.name = name;
+    Preset p; p.name = name; p.vr = m_vr;
     // While VB is active, snapshot the inactive standard profile instead
     // of mislabeling hardware-specific bindings as a standard controller.
     const bool vb = m_settings->virtualBoyControllerMode;
@@ -176,25 +205,68 @@ void ControllerPresetsPage::Init(UiRenderer &ui, const UiMenuResources &resource
     m_menu.Init();
     Refresh();
 }
-void ControllerPresetsPage::OnShow()
+void ControllerPresetsPage::LoadCollection()
 {
-    if (!m_platform || !m_settings) return;
-    auto bytes = m_platform->ReadRomsFile(CollectionFile(), true);
+    m_collectionExists = m_platform->RomsFileExists(CollectionFile(), false);
+    m_collectionBytes = m_platform->ReadRomsFile(CollectionFile(), false);
     std::vector<Preset> items;
-    m_readFailed = bytes.empty() ? m_platform->RomsFileExists(CollectionFile(), true) :
-                                  !Parse(std::string(bytes.begin(), bytes.end()), items);
+    m_readFailed = m_collectionBytes.empty() ? m_collectionExists :
+        !Parse(std::string(m_collectionBytes.begin(), m_collectionBytes.end()), items);
+    if (!m_readFailed && !m_collectionExists && m_collectionBytes.empty())
+    {
+        // First use: merge both legacy collections, keeping their source
+        // platform and leaving original files untouched.
+        for (const char *file : {"controller-presets.txt", "controller-presets-vr.txt"})
+        {
+            const auto bytes = m_platform->ReadRomsFile(file, true);
+            if (bytes.empty() && !m_platform->RomsFileExists(file, true)) continue;
+            std::vector<Preset> legacy;
+            if (!Parse(std::string(bytes.begin(), bytes.end()), legacy)) { m_readFailed = true; break; }
+            for (auto &p : legacy)
+            {
+                const std::string base = p.name;
+                int suffix = 1;
+                while (std::any_of(items.begin(), items.end(), [&](const Preset &old) { return Fold(old.name) == Fold(p.name); }))
+                {
+                    const std::string tail = " (" + std::string(p.vr ? "VR " : "PC ") + std::to_string(suffix++) + ")";
+                    p.name = base.substr(0, 32 - tail.size()) + tail;
+                }
+                items.push_back(p);
+            }
+        }
+        if (items.size() > kMaxPresets) m_readFailed = true;
+        if (!m_readFailed)
+        {
+            const auto text = Serialize(items);
+            if (m_platform->WriteRomsFile(CollectionFile(), false, text.data(), text.size()))
+            {
+                m_collectionExists = true;
+                m_collectionBytes.assign(text.begin(), text.end());
+            }
+            else m_readFailed = true;
+        }
+    }
     if (!m_readFailed) m_presets = std::move(items);
     else
     {
-        // Do not display/apply a stale collection from another data folder.
         m_presets.clear();
-        Status("Preset file unreadable - not overwritten");
+        Status("Preset storage unavailable - not overwritten");
     }
     m_selected = std::clamp(m_selected, 0, int(m_presets.size()) + 1);
+}
+void ControllerPresetsPage::OnShow()
+{
+    if (!m_platform || !m_settings) return;
+    DismissOverlay();
+    m_warningPointerConsumed = false;
+    LoadCollection();
     m_deleteConfirm = false;
     Refresh();
 }
-void ControllerPresetsPage::Status(const std::string &text) { if (m_status) m_status->SetText(text); }
+void ControllerPresetsPage::Status(const std::string &text, bool success)
+{
+    if (m_status) { m_status->SetText(text); m_status->accent = success; }
+}
 void ControllerPresetsPage::Refresh()
 {
     if (!m_settings || !m_choice) return;
@@ -222,11 +294,8 @@ void ControllerPresetsPage::Apply()
     {
         if (!m_settings->virtualBoyControllerMode && !m_settings->virtualBoyModeWarningAccepted)
         {
-            if (settingsPage)
-            {
-                Navigate(settingsPage, -1);
-                settingsPage->SelectVirtualBoyPreset();
-            }
+            m_controllerWarning = true;
+            m_warningYes = false;
             return;
         }
     }
@@ -235,9 +304,24 @@ void ControllerPresetsPage::Apply()
     if (CustomSelected())
     {
         const auto &p = m_presets[m_selected - 2];
-        for (int i = 0; i < 16; ++i) m_settings->vbButtons[i] = p.buttons[i];
+        for (int i = 0; i < 16; ++i)
+        {
+            if (p.vr == m_vr) m_settings->vbButtons[i] = p.buttons[i];
+            else
+            {
+                // Preserve receiver-specific keyboard/Touch bindings. Replace
+                // the gamepad part with the source preset, using available slots.
+                ButtonMapper::MappedButtons merged{};
+                int n = 0;
+                for (const auto &b : m_settings->vbButtons[i].Buttons)
+                    if (b.IsSet && b.InputDevice != ButtonMapper::DeviceGamepad && n < 2) merged.Buttons[n++] = b;
+                for (const auto &b : p.buttons[i].Buttons)
+                    if (b.IsSet && b.InputDevice == ButtonMapper::DeviceGamepad && n < 2) merged.Buttons[n++] = b;
+                m_settings->vbButtons[i] = merged;
+            }
+        }
         for (int i = 0; i < 2; ++i) m_settings->menuXY[i] = p.menuXY[i];
-        if (!m_vr)
+        if (!m_vr && !p.vr)
         {
             for (int i = 0; i < kHotkeySlots; ++i) m_settings->hotkeys[i] = p.hotkeys[i];
             m_settings->hotkeysSet = p.hotkeysSet;
@@ -245,7 +329,7 @@ void ControllerPresetsPage::Apply()
         }
     }
     if (!m_settings->Save(*m_platform)) { *m_settings = previous; Status("Could not save settings"); }
-    else Status("Preset applied");
+    else Status("Preset applied", true);
     Refresh();
 }
 void ControllerPresetsPage::EditName(bool rename)
@@ -300,11 +384,11 @@ void ControllerPresetsPage::Import(bool clipboard)
     if (clipboard) text = m_platform->GetClipboardText();
     else
     {
-        const auto bytes = m_platform->ReadRomsFile(TransferFile(true), true);
+        const auto bytes = m_platform->ReadRomsFile(TransferFile(true), false);
         text.assign(bytes.begin(), bytes.end());
     }
     std::vector<Preset> imported;
-    if (!Parse(text, imported) || imported.size() != 1) { Status("Invalid or missing preset (wrong platform?)"); return; }
+    if (!Parse(text, imported) || imported.size() != 1) { Status("Invalid or missing preset"); return; }
     if (!NameAvailable(imported[0].name)) { Status("A preset with this name already exists"); return; }
     auto items = m_presets;
     items.push_back(imported[0]);
@@ -317,8 +401,113 @@ void ControllerPresetsPage::Export(bool clipboard)
     if (!CustomSelected()) return;
     const auto text = Serialize({m_presets[m_selected - 2]});
     if (clipboard) { m_platform->SetClipboardText(text, false); Status("Preset copied"); }
-    else if (m_platform->WriteRomsFile(TransferFile(false), true, text.data(), text.size()))
+    else if (m_platform->WriteRomsFile(TransferFile(false), false, text.data(), text.size()))
         Status("Exported: " + TransferFile(false));
     else Status("Could not export preset");
+    Refresh();
+}
+
+void ControllerPresetsPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float deltaSeconds)
+{
+    if (m_warningPointerConsumed)
+    {
+        m_warningPointerConsumed = false;
+        return;
+    }
+    if (m_controllerWarning)
+    {
+        using namespace ButtonMapper;
+        auto fresh = [&](int device, int button) {
+            return (buttonState[device] & ButtonMapping[button]) && !(lastButtonState[device] & ButtonMapping[button]);
+        };
+        auto any = [&](int button) { return fresh(DeviceGamepad, button) || fresh(DeviceLeftTouch, button) || fresh(DeviceRightTouch, button); };
+        if (any(EmuButton_B)) FinishControllerWarning(false);
+        else if (any(EmuButton_A)) FinishControllerWarning(m_warningYes);
+        else if (any(EmuButton_Left) || fresh(DeviceGamepad, EmuButton_LeftStickLeft)) m_warningYes = false;
+        else if (any(EmuButton_Right) || fresh(DeviceGamepad, EmuButton_LeftStickRight)) m_warningYes = true;
+        return;
+    }
+    MenuPage::Update(buttonState, lastButtonState, deltaSeconds);
+    if (m_controllerWarning) return;
+}
+
+bool ControllerPresetsPage::DismissOverlay()
+{
+    if (!m_controllerWarning) return false;
+    FinishControllerWarning(false);
+    return true;
+}
+
+void ControllerPresetsPage::SetFocused(bool focused)
+{
+    if (!focused) DismissOverlay();
+    MenuPage::SetFocused(focused);
+}
+
+std::vector<MenuHint> ControllerPresetsPage::Hints() const
+{
+    return m_controllerWarning ? std::vector<MenuHint>{{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Cancel"}} : MenuPage::Hints();
+}
+
+void ControllerPresetsPage::HandlePointer(const MenuPointer &pointer)
+{
+    if (!m_controllerWarning)
+    {
+        MenuPage::HandlePointer(pointer);
+        if (m_controllerWarning && pointer.clicked) m_warningPointerConsumed = true;
+        return;
+    }
+    if (pointer.y >= kWarningButtonY && pointer.y < kWarningButtonY + 17.0f)
+    {
+        const bool no = pointer.x >= kWarningNoX && pointer.x < kWarningNoX + kWarningButtonW;
+        const bool yes = pointer.x >= kWarningYesX && pointer.x < kWarningYesX + kWarningButtonW;
+        if ((no || yes) && (pointer.moved || pointer.clicked)) m_warningYes = yes;
+        if ((no || yes) && pointer.clicked)
+        {
+            m_warningPointerConsumed = true;
+            FinishControllerWarning(yes);
+        }
+    }
+}
+
+void ControllerPresetsPage::Draw(UiRenderer &ui, int dx, int dy, float progress, float dist, float a)
+{
+    MenuPage::Draw(ui, dx, dy, progress, dist, a);
+    if (!m_controllerWarning || !m_resources) return;
+    const float ox = dx * progress * dist, oy = dy * progress * dist;
+    auto fade = [a](XrColor4f c) { c.a *= a; return c; };
+    const float x = kWarningX + ox, y = kWarningY + oy;
+    ui.DrawQuad(kContentX + ox, kContentTop + oy, kContentWidth, kContentHeight, {0.02f,0.02f,0.03f,0.72f*a});
+    ui.DrawQuadRounded(x-1, y-1, kWarningW+2, kWarningH+2, fade(kMenuLineColor), 6.0f);
+    ui.DrawQuadRounded(x, y, kWarningW, kWarningH, fade(kMenuSidebarColor), 5.0f);
+    auto centered = [&](UiFontHandle font, const char *text, float cx, float cy, XrColor4f ink)
+    {
+        const float tw = ui.GetTextWidth(font, text);
+        const float scale = tw > kWarningW-16.0f ? (kWarningW-16.0f)/tw : 1.0f;
+        ui.DrawText(font, text, cx-tw*scale/2, cy-(ui.GetFontPHeight(font)/2+ui.GetFontPStart(font))*scale, scale, fade(ink));
+    };
+    centered(m_resources->bodyBoldFont, "Virtual Boy controller mode", x+kWarningW/2, y+11, kMenuSelectionColor);
+    for (int i = 0; i < 5; ++i)
+        centered(m_resources->cardFont, kWarningLines[i], x+kWarningW/2, y+26+i*11, kMenuTextColor);
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool yes = i == 1, selected = yes == m_warningYes;
+        const float bx = (yes ? kWarningYesX : kWarningNoX) + ox, by = kWarningButtonY + oy;
+        ui.DrawQuadRounded(bx, by, kWarningButtonW, 17, fade(selected ? kMenuSelectionFillColor : kMenuCardColor), 4);
+        centered(selected ? m_resources->bodyBoldFont : m_resources->bodyFont, yes ? "Yes" : "No",
+                 bx+kWarningButtonW/2, by+8.5f, selected ? kMenuSelectionColor : kMenuTextColor);
+    }
+}
+
+void ControllerPresetsPage::FinishControllerWarning(bool yes)
+{
+    if (!m_controllerWarning) return;
+    m_controllerWarning = false;
+    if (!yes) return;
+    const AppSettings previous = *m_settings;
+    m_settings->virtualBoyModeWarningAccepted = true;
+    m_settings->SetControllerMode(true);
+    if (!m_settings->Save(*m_platform)) { *m_settings = previous; Status("Could not save settings"); }
+    else Status("Preset applied", true);
     Refresh();
 }

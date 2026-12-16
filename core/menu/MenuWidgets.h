@@ -316,6 +316,7 @@ public:
 
         // Its label dim (a locked achievement, a note) unless highlighted.
         bool dim = false;
+        bool accent = false; // persistent amber status, independent of focus
         // A taller row than the list's own (0: the list's row height) - for a
         // picture and two lines of text.
         float rowHeight = 0;

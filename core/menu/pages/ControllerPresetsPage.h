@@ -18,11 +18,18 @@ public:
     TextInputPage *textInput = nullptr;
     void Init(UiRenderer &ui, const UiMenuResources &resources) override;
     void OnShow() override;
+    void Update(uint32_t *buttonState, uint32_t *lastButtonState, float deltaSeconds) override;
+    void SetFocused(bool focused) override;
+    bool DismissOverlay() override;
+    std::vector<MenuHint> Hints() const override;
+    void Draw(UiRenderer &ui, int dx, int dy, float progress, float dist, float alpha) override;
+    void HandlePointer(const MenuPointer &pointer) override;
     std::string Title() const override { return "Controller presets"; }
 private:
     struct Preset
     {
         std::string name;
+        bool vr = false; // platform of the saved bindings
         ButtonMapper::MappedButtons buttons[16]{};
         ButtonMapper::MappedButtons menuXY[2]{};
         Hotkey hotkeys[kHotkeySlots]{};
@@ -46,7 +53,12 @@ private:
     void DeleteSelected();
     void Import(bool clipboard);
     void Export(bool clipboard);
-    void Status(const std::string &text);
+    void Status(const std::string &text, bool success = false);
+    void FinishControllerWarning(bool yes);
+    void LoadCollection();
+    bool m_controllerWarning = false, m_warningYes = false, m_warningPointerConsumed = false;
+    bool m_collectionExists = false;
+    std::vector<uint8_t> m_collectionBytes;
     AppSettings *m_settings = nullptr;
     Platform *m_platform = nullptr;
     bool m_vr = false;

@@ -58,6 +58,7 @@ private:
     // Controller-only focus on the header; pointer hit targets stay unchanged.
     enum HeaderChip { HeaderSearch, HeaderCompact, HeaderAr, HeaderPacks, HeaderSort, HeaderView, HeaderCount };
     int m_headerCursor = -1;
+    bool m_restoreSearchFocus = false;
     bool HeaderEnabled(int chip) const;
     void HeaderBounds(int chip, float &x, float &w) const;
     void FocusHeader(int chip);

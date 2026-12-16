@@ -46,6 +46,9 @@ private:
 
     std::string m_title;
     std::string m_text;
+    size_t m_caret = 0; // UTF-8 byte boundary
+    bool m_textLayoutDirty = true;
+    void MoveCaret(int direction);
     bool m_hidden = false;
     bool m_reveal = false; // a hidden field shown as it is (the eye)
     std::string m_notice;
