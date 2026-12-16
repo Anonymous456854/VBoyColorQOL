@@ -76,7 +76,7 @@ jobs:
           suffix=""
           if [[ "$GITHUB_REF" == refs/heads/dev || "${GITHUB_HEAD_REF:-}" == dev ]]; then
             test "$version" = v1.0.0-beta.12.5
-            suffix=-devbuild3
+            suffix=-devbuild4
           fi
           dir=VBoyColorQOL-$version$suffix-windows-x64
           mkdir -p "$dir/roms/BoxArt"

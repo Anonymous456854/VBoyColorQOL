@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild4 (development branch, not a published release)
+
+- Name the 24-game layout Compact view; pixel-align its header grid icon and use a rounded rectangular toggle.
+- Center the metadata group and title independently in Card and Compact views, caching fitted title positions with labels.
+- Inset the Compact selection frame and retain the normal Card selection frame. List selection uses a subtle amber tint and slim left indicator.
+- Dev ZIP suffix devbuild4; in-app version and settings format unchanged.
+
 ## devbuild3 (development branch, not a published release)
 
 - Optional Homebrew-last priority in Settings > Library; applies before all Library sort priorities except Homebrew, never changes Recents. Settings v34 migrates v33.

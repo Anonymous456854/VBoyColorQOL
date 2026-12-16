@@ -83,6 +83,8 @@ private:
 
     // Names fitted to the cards: regular, bold (selected), region.
     std::vector<std::string> m_titles, m_titlesBold, m_details;
+    // Centered title offsets cached with fitted labels, not measured every frame.
+    std::vector<float> m_titleOffsets, m_titleBoldOffsets;
     int m_labelsFor = -1; // (ThumbnailLibrary::Version they were made for)
     bool m_labelsList = false;
     bool m_labelsOverview = false;

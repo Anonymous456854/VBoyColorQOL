@@ -10,6 +10,7 @@
 #include "menu/pages/LibraryGrid.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -456,7 +457,7 @@ void LibraryPage::DrawSortMenu(UiRenderer &ui, float ox, float oy, float alpha)
         const auto ink = WithAlpha(selected ? kMenuSelectionColor : kMenuTextColor, alpha);
         const float center = ry + kPopupRow / 2.0f;
         const char *label = i < kSortCount ? kSortNames[i] : i == kSortCount ? kSearchLabel :
-                            i == kSortCount+1 ? kClearSearch : m_grid->IsOverview() ? "Overview: Off" : "Overview: On";
+                            i == kSortCount+1 ? kClearSearch : m_grid->IsOverview() ? "Compact view: Off" : "Compact view: On";
         const float labelX = split ? cellX + (cellW - ui.GetTextWidth(font, label)) / 2.0f : cellX + 8.0f;
         ui.DrawText(font, label, labelX,
                     center - ui.GetFontPHeight(font) / 2.0f - ui.GetFontPStart(font), 1.0f, ink);
@@ -489,17 +490,21 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
         if (m_resources->icons)
             m_resources->icons->Draw(ui, kIconSearch, x+(kSearchW-iconSize)/2.0f,
                 y+(kChipH-iconSize)/2.0f, iconSize, a, active?kMenuSelectionColor:kMenuDimTextColor);
-        // Compact grid icon: independent toggle, no new atlas texture.
+        // Compact view: a single rounded rectangular chip, with nine
+        // equal physical-pixel squares centered as one group.
         const bool overview = m_grid->IsOverview();
-        ui.DrawQuadRounded(overviewX, y, kOverviewW, kChipH, WithAlpha(kMenuCardColor,a), kChipH/2);
-        if (overview)
-            ui.DrawQuadRounded(overviewX + 1.0f, y + 1.0f, kOverviewW - 2.0f, kChipH - 2.0f,
-                               WithAlpha(kMenuSelectionFillColor,a), (kChipH-2.0f)/2);
+        const XrColor4f chip = overview ? XrColor4f{0.30f, 0.25f, 0.16f, 1.0f} : kMenuCardColor;
+        ui.DrawQuadRounded(overviewX, y, kOverviewW, kChipH, WithAlpha(chip,a), 3.0f);
         const auto ink = WithAlpha(overview ? kMenuSelectionColor : kMenuDimTextColor, a);
+        const float s = ui.GetPixelScale();
+        const float square = std::max(1.0f, std::round(2.2f * s));
+        const float step = std::max(square + 1.0f, std::round(3.3f * s));
+        const float extent = square + 2.0f * step;
+        const float left = std::round((overviewX + kOverviewW / 2.0f) * s - extent / 2.0f);
+        const float top = std::round((y + kChipH / 2.0f) * s - extent / 2.0f);
         for (int row = 0; row < 3; ++row)
             for (int col = 0; col < 3; ++col)
-                ui.DrawQuadRounded(overviewX + 3.5f + col * 3.3f, y + 2.0f + row * 3.3f,
-                                   2.4f, 2.4f, ink, 0.45f);
+                ui.DrawQuad((left + col * step) / s, (top + row * step) / s, square / s, square / s, ink);
     }
     // AR: the room around the screen (passthrough) - a headset icon whose
     // lenses light up, and "AR".

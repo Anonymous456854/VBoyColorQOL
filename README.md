@@ -7,13 +7,13 @@ VBoyColorQOL is an independent quality-of-life fork of [VBoy Color by yuk27](htt
 
 This is the first public beta of VBoyColorQOL, version `v1.0.0-beta.12.5`. It is not an official upstream release. No ROMs are included. Nintendo, Meta and Bliss-Box are not affiliated with this project.
 
-## Development build 3 (dev branch)
+## Development build 4 (dev branch)
 
-The devbuild3 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game card overview, and revised library text/selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
+The devbuild4 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
 
 In Settings > Library, **Homebrew games at end of library** (off by default) places Homebrew after other games for A–Z, US/JP, Official, Unreleased and score sorts. The Homebrew sort and Recents retain their original behavior. This preference is stored separately in the desktop/VR settings (v34, automatically migrates v33; back up before downgrading).
 
-The grid button immediately right of Search toggles a six-column, four-row Card overview. It is also available at the bottom of the L/X sort picker. Normal view switching is disabled while overview is active; turning it off restores the previous Card/List preference. Overview is session-local; Recents retains its usual layout. Compact badges use Off / Unr / HB for categories. Full labels remain in regular views and Game details.
+The grid button immediately right of Search toggles **Compact view**, a six-column, four-row card layout. It is also available at the bottom of the L/X sort picker (Compact view: On/Off). Normal view switching is disabled while Compact view is active; turning it off restores the previous Card/List preference. Compact view is session-local; Recents retains its usual layout. Compact badges use Off / Unr / HB for categories. Full labels remain in regular views and Game details. Card and Compact views center titles and metadata groups independently; List view retains its existing alignment, with a tinted selected row and a slim amber indicator.
 
 ## Download and setup
 
