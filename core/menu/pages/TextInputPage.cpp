@@ -300,6 +300,7 @@ public:
                     continue;
                 if (pointer.moved || pointer.clicked)
                 {
+                    if (k.kind != KeyField) m_editField = false;
                     m_row = r;
                     m_col = c;
                 }
@@ -351,7 +352,7 @@ public:
         if (std::fmod(m_blink, 1.0f) < 0.6f)
             ui.DrawQuad(textX + m_caretWidth - m_scroll, centerY - 5.0f, 0.9f, 10.0f,
                         WithAlpha(kMenuSelectionColor, alpha));
-        ui.ClearClipRect();
+        ui.ResetClipRect();
 
         // The keys.
         const auto rows = Rows();
@@ -506,7 +507,7 @@ void TextInputPage::Init(UiRenderer &ui, const UiMenuResources &resources)
 std::vector<MenuHint> TextInputPage::Hints() const
 {
     const bool vb = m_res && m_res->settings && m_res->settings->virtualBoyControllerMode;
-    return {{UiIconId::ButtonA, m_keyboard && m_keyboard->EditingField() ? "Edit" : "Type"}, {vb ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Delete"},
+    return {{UiIconId::ButtonA, m_keyboard && m_keyboard->EditingField() ? "Done editing" : "Type"}, {vb ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Delete"},
             {vb ? UiIconId::MapTriggerRight : UiIconId::ButtonY, "Shift"}, {UiIconId::ButtonB, "Back"}};
 }
 

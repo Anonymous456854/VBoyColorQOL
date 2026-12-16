@@ -186,6 +186,8 @@ void ControllerPresetsPage::Init(UiRenderer &ui, const UiMenuResources &resource
     m_choice = m_list->AddEntry("Preset", [this](MenuItem *) { Cycle(1); },
         [this](MenuItem *) { Cycle(-1); }, [this](MenuItem *) { Cycle(1); }, UiIconId::Mapping);
     m_apply = m_list->AddEntry("Apply selected", [this](MenuItem *) { Apply(); });
+    m_status = m_list->AddEntry("Choose a preset");
+    m_status->dim = true;
     m_list->AddHeader("Custom presets");
     m_save = m_list->AddEntry("Save standard profile as new", [this](MenuItem *) { EditName(false); }, nullptr, nullptr, UiIconId::Save);
     m_update = m_list->AddEntry("Update selected from standard", [this](MenuItem *) { UpdateSelected(); });
@@ -197,9 +199,6 @@ void ControllerPresetsPage::Init(UiRenderer &ui, const UiMenuResources &resource
     auto paste = m_list->AddEntry("Paste preset", [this](MenuItem *) { Import(true); });
     m_copy = m_list->AddEntry("Copy preset", [this](MenuItem *) { Export(true); });
     paste->Visible = m_platform && m_platform->HasClipboard();
-    m_list->AddSpacer(6.0f);
-    m_status = m_list->AddEntry("Choose a preset");
-    m_status->dim = true;
     m_menu.MenuItems.push_back(m_list);
     m_menu.BackPress = [this]() { if (settingsPage) Navigate(settingsPage, -1); };
     m_menu.Init();

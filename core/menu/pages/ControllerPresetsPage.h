@@ -36,7 +36,7 @@ private:
         bool hotkeysSet = false;
         bool paintingTools = false;
     };
-    static constexpr size_t kMaxPresets = 24;
+    static constexpr size_t kMaxPresets = 48;
     std::string CollectionFile() const;
     std::string TransferFile(bool importing) const;
     std::string Serialize(const std::vector<Preset> &items) const;
