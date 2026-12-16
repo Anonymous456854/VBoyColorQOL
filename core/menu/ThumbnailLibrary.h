@@ -130,6 +130,7 @@ public:
     // last time, and checked again (one game a frame while the menu's open)
     // - so a new pack shows its game within a moment.
     void SetOnlyPacks(bool onlyPacks);
+    void SetHomebrewLast(bool enabled);
     bool IsOnlyPacks() const { return m_onlyPacks; }
     // Games whose pack isn't checked yet this session.
     bool CheckingPacks() const { return !m_packQueue.empty() || (m_check.valid() && m_checkIsPack); }
@@ -215,6 +216,7 @@ private:
     // Only the games with a pack: the others are sorted after them, past
     // m_shownCount.
     bool m_onlyPacks = false;
+    bool m_homebrewLast = false;
     size_t m_shownCount = 0;
     // Notes what a check found (and keeps it in the file); the order's
     // fixed at the end of Update (m_resort), as games are found by pointer.

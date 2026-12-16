@@ -117,7 +117,7 @@ struct AppSettings
     // defaults in place) on a mismatch rather than attempting migration,
     // except from version 11, whose layout is an exact prefix of this one
     // (12 only appended selectedShadePalette) - see Settings.cpp.
-    static constexpr int kVersion = 33;
+    static constexpr int kVersion = 34;
 
     // Move Screen / Follow Head. Only OpenXrApp's quad-layer pose consumes
     // these - meaningless on the flat pc2d debug build.
@@ -253,6 +253,9 @@ struct AppSettings
     // Version 33: accessibility preferences for the sidebar clock.
     int32_t clockSize = 0; // 0: upstream Small, 1: Medium, 2: Large
     bool clock24Hour = true;
+
+    // Version 34: optional Homebrew-last library priority (off by default).
+    int32_t libraryHomebrewLast = 0;
 
     // Windows apps initialize both profiles once, then swap only on a mode
     // change. Existing v31 custom gameplay bindings belong to VB mode.

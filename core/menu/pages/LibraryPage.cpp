@@ -39,13 +39,14 @@ namespace
                                        SortMode::Unreleased, SortMode::Homebrew, SortMode::Score};
     constexpr const char *kSortNames[] = {kSortAz, "US", "JP", "Official", "Unreleased", "Homebrew", "High to low score"};
     constexpr int kSortCount = 7;
-    constexpr int kPickerCount = kSortCount + 2;
+    constexpr int kPickerCount = kSortCount + 3;
     constexpr int kRegionRow = 1;
     constexpr int kPickerRows = kPickerCount - 1;
     constexpr bool IsRegionChoice(int i) { return i == 1 || i == 2; }
     constexpr int PickerRow(int i) { return i >= 2 ? i - 1 : i; }
     constexpr int PickerIndex(int row, bool right) { return row == kRegionRow ? (right ? 2 : 1) : row > kRegionRow ? row + 1 : row; }
     constexpr float kSearchW = 16.0f;
+    constexpr float kOverviewW = 16.0f;
     constexpr const char *kSearchLabel = "Search games...";
     constexpr const char *kClearSearch = "Clear search";
     constexpr float kPopupX = kContentX + 119.0f, kPopupW = 96.0f, kPopupRow = 15.0f;
@@ -151,9 +152,9 @@ std::string LibraryPage::Subtitle() const
     if (m_recentView || !HasGames())
         return "";
     const size_t count = m_library->Games().size(), all = m_library->AllCount();
-    if (!m_library->Search().empty()) return std::to_string(count)+" found";
-    // VR's extra AR chip leaves less room for status text.
+    // The extra overview chip leaves limited room for the VR subtitle.
     if (ShowsArChip()) return std::to_string(count);
+    if (!m_library->Search().empty()) return std::to_string(count)+" found";
     std::string text = m_library->IsOnlyPacks() ? std::to_string(count) + " of " + std::to_string(all) + " games"
                                                        : std::to_string(all) + (all == 1 ? " game" : " games");
     // Keep the header clear of the search and filter chips. The grid
@@ -176,6 +177,10 @@ std::vector<MenuHint> LibraryPage::Hints() const
                 {vbMode ? UiIconId::MapTriggerRight : UiIconId::ButtonY, m_grid->IsListView() ? "Card view" : "List view"},
                 {UiIconId::MapSelect, "Edit", vbMode ? "SEL" : "L3"}};
 
+    if (m_grid->IsOverview())
+        return {{UiIconId::ButtonA, "Play"}, {UiIconId::ButtonB, back},
+                {vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"},
+                {UiIconId::MapSelect, "Edit", vbMode ? "SEL" : "L3"}};
     const char *viewAction = m_grid->IsListView() ? "Card view" : "List view";
     return {{UiIconId::ButtonA, "Play"},
             {UiIconId::ButtonB, back},
@@ -339,7 +344,7 @@ void LibraryPage::Play(int game)
 
 void LibraryPage::ToggleView()
 {
-    if (m_sortOpen || !m_grid)
+    if (m_sortOpen || !m_grid || m_grid->IsOverview())
         return;
     m_grid->SetListView(!m_grid->IsListView());
     if (m_settings)
@@ -347,6 +352,12 @@ void LibraryPage::ToggleView()
         m_settings->libraryListView = m_grid->IsListView();
         m_settings->Save(*m_platform);
     }
+}
+
+void LibraryPage::ToggleOverview()
+{
+    if (m_recentView || !m_grid || m_sortOpen) return;
+    m_grid->SetOverview(!m_grid->IsOverview());
 }
 
 void LibraryPage::ToggleFilter()
@@ -388,6 +399,7 @@ void LibraryPage::ApplySort(int index)
     DismissOverlay();
     if (index == kSortCount) { OpenSearch(); return; }
     if (index == kSortCount+1) { ApplySearch(""); m_returningFromGameDetails=false; return; }
+    if (index == kSortCount+2) { ToggleOverview(); return; }
     if (!m_library || !m_grid || index < 0 || index >= kSortCount ||
         m_library->GetSortMode() == kSortModes[index])
         return;
@@ -443,7 +455,8 @@ void LibraryPage::DrawSortMenu(UiRenderer &ui, float ox, float oy, float alpha)
         const auto font = selected ? m_resources->cardBoldFont : m_resources->cardFont;
         const auto ink = WithAlpha(selected ? kMenuSelectionColor : kMenuTextColor, alpha);
         const float center = ry + kPopupRow / 2.0f;
-        const char *label=i<kSortCount ? kSortNames[i] : i==kSortCount ? kSearchLabel : kClearSearch;
+        const char *label = i < kSortCount ? kSortNames[i] : i == kSortCount ? kSearchLabel :
+                            i == kSortCount+1 ? kClearSearch : m_grid->IsOverview() ? "Overview: Off" : "Overview: On";
         const float labelX = split ? cellX + (cellW - ui.GetTextWidth(font, label)) / 2.0f : cellX + 8.0f;
         ui.DrawText(font, label, labelX,
                     center - ui.GetFontPHeight(font) / 2.0f - ui.GetFontPStart(font), 1.0f, ink);
@@ -468,13 +481,25 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
     // Same search action is accessible from the L/X picker on a physical
     // controller, so the pointer is never required.
     {
-        const float x=(ShowsArChip()?kArX:kFilterX)-4.0f-kSearchW+ox, y=kChipY+oy;
+        const float overviewX = (ShowsArChip() ? kArX : kFilterX) - 4.0f - kOverviewW + ox;
+        const float x = overviewX - 4.0f - kSearchW, y = kChipY + oy;
         const bool active=m_library && !m_library->Search().empty();
         ui.DrawQuadRounded(x,y,kSearchW,kChipH,WithAlpha(kMenuCardColor,a),kChipH/2);
         constexpr float iconSize = 10.0f;
         if (m_resources->icons)
             m_resources->icons->Draw(ui, kIconSearch, x+(kSearchW-iconSize)/2.0f,
                 y+(kChipH-iconSize)/2.0f, iconSize, a, active?kMenuSelectionColor:kMenuDimTextColor);
+        // Compact grid icon: independent toggle, no new atlas texture.
+        const bool overview = m_grid->IsOverview();
+        ui.DrawQuadRounded(overviewX, y, kOverviewW, kChipH, WithAlpha(kMenuCardColor,a), kChipH/2);
+        if (overview)
+            ui.DrawQuadRounded(overviewX + 1.0f, y + 1.0f, kOverviewW - 2.0f, kChipH - 2.0f,
+                               WithAlpha(kMenuSelectionFillColor,a), (kChipH-2.0f)/2);
+        const auto ink = WithAlpha(overview ? kMenuSelectionColor : kMenuDimTextColor, a);
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 3; ++col)
+                ui.DrawQuadRounded(overviewX + 3.5f + col * 3.3f, y + 2.0f + row * 3.3f,
+                                   2.4f, 2.4f, ink, 0.45f);
     }
     // AR: the room around the screen (passthrough) - a headset icon whose
     // lenses light up, and "AR".
@@ -545,18 +570,19 @@ void LibraryPage::Draw(UiRenderer &ui, int transitionDirX, int transitionDirY, f
                     kContentTop + kContentHeight / 2.0f - ui.GetFontPHeight(font) / 2.0f - ui.GetFontPStart(font),
                     1.0f, WithAlpha(kMenuDimTextColor, a));
     }
-    ui.DrawQuadRounded(kChipX + ox, kChipY + oy, kChipW, kChipH, WithAlpha(kMenuCardColor, a), kChipH / 2.0f);
+    const float viewAlpha = m_grid->IsOverview() ? a * 0.35f : a;
+    ui.DrawQuadRounded(kChipX + ox, kChipY + oy, kChipW, kChipH, WithAlpha(kMenuCardColor, viewAlpha), kChipH / 2.0f);
     const bool list = m_grid->IsListView();
     constexpr float kHalf = kChipW / 2.0f, kIcon = 8.0f;
     const float activeX = kChipX + (list ? 0.0f : kHalf) + 1.0f;
     ui.DrawQuadRounded(activeX + ox, kChipY + 1.0f + oy, kHalf - 2.0f, kChipH - 2.0f,
-                       WithAlpha({1.0f, 0.79f, 0.34f, 0.2f}, a), (kChipH - 2.0f) / 2.0f);
+                       WithAlpha({1.0f, 0.79f, 0.34f, 0.2f}, viewAlpha), (kChipH - 2.0f) / 2.0f);
     if (m_resources->icons)
     {
         m_resources->icons->Draw(ui, UiIconId::RomList, kChipX + (kHalf - kIcon) / 2.0f + ox, kChipY + (kChipH - kIcon) / 2.0f + oy,
-                                 kIcon, a, list ? kMenuSelectionColor : kMenuDimTextColor);
+                                 kIcon, viewAlpha, list ? kMenuSelectionColor : kMenuDimTextColor);
         m_resources->icons->Draw(ui, UiIconId::Palette, kChipX + kHalf + (kHalf - kIcon) / 2.0f + ox,
-                                 kChipY + (kChipH - kIcon) / 2.0f + oy, kIcon, a, list ? kMenuDimTextColor : kMenuSelectionColor);
+                                 kChipY + (kChipH - kIcon) / 2.0f + oy, kIcon, viewAlpha, list ? kMenuDimTextColor : kMenuSelectionColor);
     }
     DrawSortMenu(ui, ox, oy, a);
 }
@@ -577,7 +603,15 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
         else if (pointer.clicked) { m_sortPointerConsumed = true; DismissOverlay(); }
         return;
     }
-    const float searchX=(ShowsArChip()?kArX:kFilterX)-4.0f-kSearchW;
+    const float overviewX = (ShowsArChip() ? kArX : kFilterX) - 4.0f - kOverviewW;
+    const float searchX = overviewX - 4.0f - kSearchW;
+    if (!m_recentView && m_grid && pointer.clicked && pointer.x >= overviewX && pointer.x <= overviewX+kOverviewW &&
+        pointer.y >= kChipY && pointer.y <= kChipY+kChipH)
+    {
+        m_sortPointerConsumed = true;
+        ToggleOverview();
+        return;
+    }
     if (!m_recentView && m_grid && pointer.clicked && pointer.x>=searchX && pointer.x<=searchX+kSearchW &&
         pointer.y>=kChipY && pointer.y<=kChipY+kChipH)
     {
@@ -608,6 +642,7 @@ void LibraryPage::HandlePointer(const MenuPointer &pointer)
     if (m_grid && pointer.clicked && pointer.x >= kChipX && pointer.x <= kChipX + kChipW && pointer.y >= kChipY &&
         pointer.y <= kChipY + kChipH)
     {
+        if (m_grid->IsOverview()) return;
         const bool wantList = pointer.x < kChipX + kChipW / 2.0f;
         if (wantList != m_grid->IsListView())
             ToggleView();

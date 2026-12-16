@@ -67,6 +67,8 @@ namespace
             return offsetof(AppSettings, inactiveVbButtons);
         case 32:
             return offsetof(AppSettings, clockSize);
+        case 33:
+            return offsetof(AppSettings, libraryHomebrewLast);
         default:
             return 0;
         }

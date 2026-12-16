@@ -251,6 +251,14 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
                                     },
                                     nullptr, nullptr, UiIconId::Palette);
     onlyPacks->toggle = [this]() { return m_settings && m_settings->libraryOnlyPacks; };
+    auto homebrewLast = list->AddEntry("Homebrew games at end of library", [this](MenuItem *)
+                                      {
+                                          m_settings->libraryHomebrewLast = !m_settings->libraryHomebrewLast;
+                                          m_settings->Save(*m_platform);
+                                          if (m_library)
+                                              m_library->SetHomebrewLast(m_settings->libraryHomebrewLast != 0);
+                                      }, nullptr, nullptr, UiIconId::RomList);
+    homebrewLast->toggle = [this]() { return m_settings && m_settings->libraryHomebrewLast != 0; };
     m_rebuildEntry = list->AddEntry("Make thumbnails again", [this](MenuItem *)
                                     { if (m_library) m_library->RebuildAll(); }, nullptr, nullptr, UiIconId::Reset);
     // Where each kind of file goes (see io/DataFolders.h, FolderPage).

@@ -440,6 +440,7 @@ void ThumbnailLibrary::Init(UiRenderer &ui, Platform &platform, Emulator &emulat
     if (m_sortMode == SortMode::Recent)
         m_sortMode = SortMode::Az;
     m_onlyPacks = settings.libraryOnlyPacks;
+    m_homebrewLast = settings.libraryHomebrewLast != 0;
     LoadRecent();
     LoadArchive();
     // Re-read manual artwork each launch (so replacing a PNG takes effect).
@@ -772,6 +773,11 @@ void ThumbnailLibrary::Sort()
                              if (ra != rb) return ra < rb;
                              return a.order < b.order; // Recents ignores all Library priorities.
                          }
+                         // Optional global priority, after visibility/history but before
+                         // any category, region, score or favorite ordering.
+                         if (m_homebrewLast && m_sortMode != SortMode::Homebrew &&
+                             (a.tag == Tag::Homebrew) != (b.tag == Tag::Homebrew))
+                             return a.tag != Tag::Homebrew;
                          if (m_sortMode == SortMode::Az && a.favorite != b.favorite)
                              return a.favorite;
                          if (m_sortMode == SortMode::Official || m_sortMode == SortMode::Unreleased ||
@@ -806,6 +812,13 @@ void ThumbnailLibrary::Sort()
     if (m_recentView) m_shownCount = std::min<size_t>(10, m_shownCount);
     m_resort = false;
     ++m_version;
+}
+
+void ThumbnailLibrary::SetHomebrewLast(bool enabled)
+{
+    if (m_homebrewLast == enabled) return;
+    m_homebrewLast = enabled;
+    if (!m_recentView) Sort();
 }
 
 void ThumbnailLibrary::SetOnlyPacks(bool onlyPacks)

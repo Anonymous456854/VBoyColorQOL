@@ -30,13 +30,15 @@ public:
 
     int SelectedGame() const { return m_selected; }
     void SetSelectedGame(int index, bool instant, bool followRom = true);
-    bool IsListView() const { return m_listView; }
+    bool IsListView() const { return m_listView && !m_overview; }
+    bool IsOverview() const { return m_overview; }
     void SetListView(bool listView);
+    void SetOverview(bool overview);
     // Re-measures the names (call outside a frame - it may bake glyphs)
     // when the games changed - and keeps the selection on the same game
     // (they may have moved: sorted, filtered).
     void RefreshLabels(bool keepPosition = false);
-    void InvalidateLabels() { m_labelsList = !m_listView; }
+    void InvalidateLabels() { m_labelsFor = -1; }
 
     int PressedUp() override;
     int PressedDown() override;
@@ -49,7 +51,10 @@ public:
     bool HandlePointer(const MenuPointer &pointer) override;
 
 private:
-    int Columns() const { return m_listView ? 1 : 4; }
+    int Columns() const { return m_overview ? 6 : IsListView() ? 1 : 4; }
+    float CardGap() const { return m_overview ? 3.0f : 7.0f; }
+    float RowGap() const { return m_overview ? 1.0f : IsListView() ? 3.0f : CardGap(); }
+    float SnapOverviewScroll(float scroll) const;
     float RowHeight() const;
     float CardWidth() const;
     float ThumbHeight() const;
@@ -65,7 +70,9 @@ private:
     const UiMenuResources *m_resources;
     ThumbnailLibrary *m_library;
     float m_x, m_y, m_width, m_height;
-    bool m_listView = false;
+    bool m_listView = false; // user's underlying view preference
+    bool m_overview = false;
+    bool m_overviewDrag = false;
     int m_selected = 0;
     std::string m_selectedName; // (the selected game's ROM name)
     // At startup, sorting incomplete metadata must not follow the initial
@@ -78,4 +85,5 @@ private:
     std::vector<std::string> m_titles, m_titlesBold, m_details;
     int m_labelsFor = -1; // (ThumbnailLibrary::Version they were made for)
     bool m_labelsList = false;
+    bool m_labelsOverview = false;
 };

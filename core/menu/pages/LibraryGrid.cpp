@@ -26,10 +26,9 @@ void DrawColorPackDots(UiRenderer &ui, float x, float y, float w, float h,
 
 namespace
 {
-    // A small, Library-only reduction gives four-column titles more room,
-    // without shrinking the already-small score/category badges.
-    constexpr float kCardTitleScale = 0.94f;
-    constexpr float kGap = 7.0f;            // between cards
+    // Draw titles at the font's native scale: fractional scaling plus
+    // pixel snapping can make neighboring thin glyphs (e.g. ll) uneven.
+    constexpr float kCardTitleScale = 1.0f;
     constexpr float kThumbRadius = 5.0f;    // a thumbnail's corners
     constexpr float kLabelHeight = 34.0f;   // preserve the existing row pitch and navigation
     // Six complete rows fit in the 189-unit content viewport. Keep square
@@ -82,17 +81,21 @@ namespace
 
     // Fit the entire row before drawing; preserve List view sizing.
     float DrawMetadata(UiRenderer &ui, const UiMenuResources &r, const ThumbnailLibrary::Game &game,
-                       float x, float y, float maxWidth, float alpha, bool compact)
+                       float x, float y, float maxWidth, float alpha, bool compact, bool overview = false)
     {
-        const float badgeH = compact ? 8.0f : 8.5f;
+        const float badgeH = overview ? 6.0f : compact ? 8.0f : 8.5f;
         const bool hasRegion = game.region != ThumbnailLibrary::Region::None;
-        const float pad = compact ? (hasRegion ? 1.2f : 2.0f) : 3.0f;
-        const float gap = compact ? (hasRegion ? 1.0f : 1.5f) : 2.5f;
-        const float starSize = compact ? (hasRegion ? 5.8f : 6.5f) : 7.0f;
+        const float pad = overview ? 0.8f : compact ? (hasRegion ? 1.2f : 2.0f) : 3.0f;
+        const float gap = overview ? 0.8f : compact ? (hasRegion ? 1.0f : 1.5f) : 2.5f;
+        const float starSize = overview ? 5.0f : compact ? (hasRegion ? 5.8f : 6.5f) : 7.0f;
         const UiFontHandle font = r.captionFont;
         const bool hasScore = game.score >= 0, hasTag = game.tag != ThumbnailLibrary::Tag::None;
         const std::string rating = hasScore ? std::to_string(game.score) : std::string();
-        const std::string category = hasTag ? ThumbnailLibrary::TagLabel(game.tag) : "";
+        // Short category labels only in the dense overview. Full labels
+        // remain in normal views and Game details.
+        const std::string category = !hasTag ? "" : !overview ? ThumbnailLibrary::TagLabel(game.tag) :
+            game.tag == ThumbnailLibrary::Tag::Official ? "Off" :
+            game.tag == ThumbnailLibrary::Tag::Unreleased ? "Unr" : "HB";
         const std::string region = hasRegion ? ThumbnailLibrary::RegionLabel(game.region) : "";
         const float regionWidth = hasRegion ? ui.GetTextWidth(font, region) : 0.0f;
         const float ratingWidth = hasScore ? ui.GetTextWidth(font, rating) : 0.0f;
@@ -102,7 +105,7 @@ namespace
         const float fixed = badges * 2.0f * pad + std::max(0, items - 1) * gap +
                             (game.favorite ? starSize : 0.0f);
         const float textWidth = ratingWidth + tagWidth + regionWidth;
-        const float maxScale = compact ? 0.96f : 1.0f;
+        const float maxScale = overview ? 0.83f : compact ? 0.96f : 1.0f;
         const float scale = textWidth > 0.0f
                                 ? std::min(maxScale, std::max(0.0f, maxWidth - fixed) / textWidth)
                                 : maxScale;
@@ -132,15 +135,14 @@ namespace
         return badgeH;
     }
 
-    // A soft amber glow and outline around a card (the selected one).
-    void DrawSelectedOutline(UiRenderer &ui, float x, float y, float w, float h, float radius, float alpha)
+    // A restrained solid amber frame encloses art, badges and title.
+    // No wide glow extending into neighboring cells or underneath labels.
+    void DrawSelectedFrame(UiRenderer &ui, float x, float y, float w, float h, float radius, float alpha)
     {
-        for (int i = 3; i >= 1; --i)
-        {
-            const float s = 1.2f + i * 1.1f;
-            ui.DrawQuadRounded(x - s, y - s, w + s * 2, h + s * 2, WithAlpha({1.0f, 0.79f, 0.34f, 0.07f}, alpha), radius + s);
-        }
-        ui.DrawQuadRounded(x - 1.4f, y - 1.4f, w + 2.8f, h + 2.8f, WithAlpha(kMenuSelectionColor, alpha), radius + 1.4f);
+        constexpr float edge = 0.8f;
+        ui.DrawQuadRounded(x, y, w, h, WithAlpha(kMenuSelectionColor, alpha), radius);
+        ui.DrawQuadRounded(x + edge, y + edge, w - 2 * edge, h - 2 * edge,
+                           WithAlpha(kMenuCardColor, alpha), std::max(0.0f, radius - edge));
     }
 } // namespace
 
@@ -160,16 +162,26 @@ int LibraryGrid::Count() const { return static_cast<int>(m_library->Games().size
 
 float LibraryGrid::CardWidth() const
 {
-    return m_listView ? m_width - 4.0f : (m_width - 4.0f - kGap * (Columns() - 1)) / Columns();
+    return IsListView() ? m_width - 4.0f : (m_width - 4.0f - CardGap() * (Columns() - 1)) / Columns();
 }
 
 float LibraryGrid::ThumbHeight() const
 {
-    return m_listView ? kListThumbWidth * ThumbnailLibrary::kHeight / ThumbnailLibrary::kWidth
-                      : CardWidth() * ThumbnailLibrary::kHeight / ThumbnailLibrary::kWidth;
+    if (m_overview) return std::min(CardWidth() - 4.0f, RowHeight() - 18.0f);
+    return IsListView() ? kListThumbWidth : CardWidth(); // square artwork
 }
 
-float LibraryGrid::RowHeight() const { return m_listView ? kListRowHeight + 3.0f : ThumbHeight() + kLabelHeight; }
+float LibraryGrid::RowHeight() const
+{
+    if (m_overview) return m_height / 4.0f;
+    return IsListView() ? kListRowHeight + 3.0f : ThumbHeight() + kLabelHeight;
+}
+
+float LibraryGrid::SnapOverviewScroll(float scroll) const
+{
+    if (m_overview) scroll = std::round(scroll / RowHeight()) * RowHeight();
+    return std::clamp(scroll, 0.0f, std::max(0.0f, ContentHeight() - m_height));
+}
 
 float LibraryGrid::ContentHeight() const
 {
@@ -181,15 +193,13 @@ std::string LibraryGrid::Fit(UiFontHandle font, const std::string &text, float w
 {
     if (m_ui->GetTextWidth(font, text) <= width)
         return text;
-    // Cut on UTF-8 character boundaries until it fits with the ellipsis.
+    // Remove exactly one complete UTF-8 character at a time.
     std::string cut = text;
     while (!cut.empty())
     {
-        do
-            cut.pop_back();
-        while (!cut.empty() && (static_cast<unsigned char>(cut.back()) & 0xC0) == 0x80);
-        if (!cut.empty() && (static_cast<unsigned char>(cut.back()) & 0x80))
-            cut.pop_back();
+        size_t end = cut.size() - 1;
+        while (end > 0 && (static_cast<unsigned char>(cut[end]) & 0xC0) == 0x80) --end;
+        cut.resize(end);
         while (!cut.empty() && cut.back() == ' ')
             cut.pop_back();
         if (m_ui->GetTextWidth(font, cut + kEllipsis) <= width)
@@ -207,7 +217,7 @@ void LibraryGrid::RememberSelected()
 void LibraryGrid::RefreshLabels(bool keepPosition)
 {
     const auto games = m_library->Games();
-    if (!keepPosition && m_labelsFor == m_library->Version() && m_labelsList == m_listView)
+    if (!keepPosition && m_labelsFor == m_library->Version() && m_labelsList == IsListView() && m_labelsOverview == m_overview)
         return;
     if (keepPosition)
     {
@@ -235,13 +245,14 @@ void LibraryGrid::RefreshLabels(bool keepPosition)
         }
     }
     m_labelsFor = m_library->Version();
-    m_labelsList = m_listView;
+    m_labelsList = IsListView();
+    m_labelsOverview = m_overview;
     const UiMenuResources &r = *m_resources;
-    const UiFontHandle titleFont = m_listView ? r.bodyFont : r.cardFont;
-    const UiFontHandle titleBold = m_listView ? r.bodyBoldFont : r.cardBoldFont;
-    const float width = m_listView ? CardWidth() - kListTextOffset - 34.0f
+    const UiFontHandle titleFont = m_overview ? r.captionFont : IsListView() ? r.bodyFont : r.cardFont;
+    const UiFontHandle titleBold = m_overview ? r.captionBoldFont : IsListView() ? r.bodyBoldFont : r.cardBoldFont;
+    const float width = IsListView() ? CardWidth() - kListTextOffset - 34.0f
                                   : (CardWidth() - 2.0f) / kCardTitleScale;
-    const float detailsWidth = m_listView ? CardWidth() - kListTextOffset - kListMetaWidth - 8.0f : width;
+    const float detailsWidth = IsListView() ? CardWidth() - kListTextOffset - kListMetaWidth - 8.0f : width;
     m_titles.clear();
     m_titlesBold.clear();
     m_details.clear();
@@ -257,9 +268,23 @@ void LibraryGrid::RefreshLabels(bool keepPosition)
 
 void LibraryGrid::SetListView(bool listView)
 {
-    if (m_listView == listView)
-        return;
+    if (m_listView == listView) return;
     m_listView = listView;
+    if (!m_overview)
+    {
+        RefreshLabels();
+        ScrollToSelected(true);
+    }
+}
+
+void LibraryGrid::SetOverview(bool overview)
+{
+    if (m_overview == overview) return;
+    // Anchor the same ROM while changing geometry, then reveal its row.
+    RefreshLabels();
+    m_overview = overview;
+    m_overviewDrag = false;
+    m_scroll = m_scrollTarget = 0.0f;
     RefreshLabels();
     ScrollToSelected(true);
 }
@@ -278,7 +303,16 @@ void LibraryGrid::ScrollToSelected(bool instant)
 {
     const int row = m_selected / Columns();
     const float top = row * RowHeight();
-    const float bottom = top + RowHeight() - (m_listView ? 3.0f : kGap);
+    if (m_overview)
+    {
+        const int firstRow = static_cast<int>(std::round(m_scrollTarget / RowHeight()));
+        if (row < firstRow) m_scrollTarget = top;
+        else if (row >= firstRow + 4) m_scrollTarget = (row - 3) * RowHeight();
+        m_scrollTarget = SnapOverviewScroll(m_scrollTarget);
+        if (instant) m_scroll = m_scrollTarget;
+        return;
+    }
+    const float bottom = top + RowHeight() - RowGap();
     constexpr float kMargin = 4.0f;
     if (top - kMargin < m_scrollTarget)
         m_scrollTarget = top - kMargin;
@@ -318,7 +352,7 @@ int LibraryGrid::PressedDown()
 
 int LibraryGrid::PressedLeft()
 {
-    if (m_listView || m_selected % Columns() == 0)
+    if (IsListView() || m_selected % Columns() == 0)
         return 0; // (on to the sidebar)
     Move(-1);
     return 1;
@@ -326,7 +360,7 @@ int LibraryGrid::PressedLeft()
 
 int LibraryGrid::PressedRight()
 {
-    if (!m_listView && m_selected % Columns() < Columns() - 1)
+    if (!IsListView() && m_selected % Columns() < Columns() - 1)
         Move(1);
     return 1;
 }
@@ -356,14 +390,14 @@ int LibraryGrid::HitTest(float x, float y) const
     const float cy = y - m_y + m_scroll;
     const int row = static_cast<int>(cy / RowHeight());
     int column = 0;
-    if (!m_listView)
+    if (!IsListView())
     {
         const float cx = x - m_x;
-        column = static_cast<int>(cx / (CardWidth() + kGap));
-        if (column >= Columns() || cx - column * (CardWidth() + kGap) > CardWidth())
+        column = static_cast<int>(cx / (CardWidth() + CardGap()));
+        if (column >= Columns() || cx - column * (CardWidth() + CardGap()) > CardWidth())
             return -1; // (between cards)
     }
-    if (cy - row * RowHeight() > RowHeight() - (m_listView ? 3.0f : kGap))
+    if (cy - row * RowHeight() > RowHeight() - RowGap())
         return -1;
     const int index = row * Columns() + column;
     return index < Count() ? index : -1;
@@ -371,6 +405,12 @@ int LibraryGrid::HitTest(float x, float y) const
 
 bool LibraryGrid::HandlePointer(const MenuPointer &pointer)
 {
+    // Finish a drag even if the pointer releases outside the grid.
+    if (m_overviewDrag && !pointer.dragging)
+    {
+        m_overviewDrag = false;
+        m_scrollTarget = SnapOverviewScroll(m_scrollTarget);
+    }
     const float tx = pointer.TargetX(), ty = pointer.TargetY();
     if (tx < m_x - 2.0f || tx > m_x + m_width + 6.0f || ty < m_y || ty > m_y + m_height)
         return false;
@@ -378,15 +418,16 @@ bool LibraryGrid::HandlePointer(const MenuPointer &pointer)
     if (pointer.scroll != 0.0f || pointer.dragging || pointer.flingY != 0.0f)
         m_followSelectedRom = false;
     if (pointer.scroll != 0.0f)
-        m_scrollTarget = std::clamp(m_scrollTarget + pointer.scroll * RowHeight() * 0.5f, 0.0f, maxScroll);
+        m_scrollTarget = SnapOverviewScroll(m_scrollTarget + pointer.scroll * RowHeight() * (m_overview ? 1.0f : 0.5f));
     if (pointer.dragging)
     {
+        m_overviewDrag = m_overview;
         // The cards follow the laser (no easing while it's held).
         m_scrollTarget = m_scroll = std::clamp(m_scroll - pointer.dragY, 0.0f, maxScroll);
         return true;
     }
     if (pointer.flingY != 0.0f)
-        m_scrollTarget = std::clamp(m_scrollTarget - pointer.flingY, 0.0f, maxScroll);
+        m_scrollTarget = SnapOverviewScroll(m_scrollTarget - pointer.flingY);
     const int hit = HitTest(pointer.x, pointer.y);
     if (hit >= 0 && (pointer.moved || pointer.clicked) && hit != m_selected)
     {
@@ -429,7 +470,7 @@ void LibraryGrid::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha
     {
         const auto &game = games[i];
         const int row = i / Columns(), column = i % Columns();
-        const float x = x0 + column * (cardW + kGap);
+        const float x = x0 + column * (cardW + CardGap());
         const float y = y0 + row * rowH;
         if (y + rowH < m_y + offsetY - 4.0f || y > m_y + offsetY + m_height + 4.0f)
             continue;
@@ -438,42 +479,51 @@ void LibraryGrid::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha
         const std::string &details = labelsOk ? m_details[i] : game.details;
 
         // The thumbnail (or, until it's made, a placeholder card).
-        const float tx = m_listView ? x + 4.0f : x;
-        const float ty = m_listView ? y + (kListRowHeight - thumbH) / 2.0f : y;
-        const float tw = m_listView ? kListThumbWidth : cardW;
-        const float radius = m_listView ? 3.0f : kThumbRadius;
-        if (m_listView)
+        const float tw = m_overview ? thumbH : IsListView() ? kListThumbWidth : cardW;
+        const float tx = m_overview ? x + (cardW - tw) / 2.0f : IsListView() ? x + 4.0f : x;
+        const float ty = m_overview ? y + 1.5f : IsListView() ? y + (kListRowHeight - thumbH) / 2.0f : y;
+        const float radius = m_overview || IsListView() ? 3.0f : kThumbRadius;
+        if (IsListView())
         {
             if (sel)
             {
-                DrawSelectedOutline(ui, x, y, cardW, kListRowHeight, 6.0f, alpha);
-                ui.DrawQuadRounded(x, y, cardW, kListRowHeight, WithAlpha(kMenuCardColor, alpha), 6.0f);
-                ui.DrawQuadRounded(x, y, cardW, kListRowHeight, WithAlpha(kMenuSelectionFillColor, alpha), 6.0f);
+                DrawSelectedFrame(ui, x, y, cardW, kListRowHeight, 6.0f, alpha);
             }
             else
                 ui.DrawQuadRounded(x, y, cardW, kListRowHeight, WithAlpha(kMenuCardColor, alpha), 6.0f);
         }
-        else if (sel)
-            DrawSelectedOutline(ui, tx, ty, tw, thumbH, radius, alpha);
         else
-            ui.DrawQuadRounded(tx - 0.8f, ty - 0.8f, tw + 1.6f, thumbH + 1.6f, WithAlpha(kMenuLineColor, alpha), radius + 0.8f);
+        {
+            if (sel)
+                DrawSelectedFrame(ui, x - 1.0f, y - (m_overview ? 0.0f : 1.5f), cardW + 2.0f,
+                                  m_overview ? rowH - 1.0f : thumbH + 24.0f, 4.0f, alpha);
+            ui.DrawQuadRounded(tx - 0.6f, ty - 0.6f, tw + 1.2f, thumbH + 1.2f,
+                               WithAlpha(sel ? kMenuSelectionColor : kMenuLineColor, alpha), radius + 0.6f);
+        }
         if (game.ready)
             ui.DrawImageRounded(game.texture, tx, ty, tw, thumbH, radius, alpha);
         else
         {
             ui.DrawQuadRounded(tx, ty, tw, thumbH, WithAlpha({0.1f, 0.107f, 0.145f, 1.0f}, alpha), radius);
-            const float iconSize = m_listView ? 9.0f : 14.0f;
+            const float iconSize = m_overview ? 8.0f : IsListView() ? 9.0f : 14.0f;
             if (r.icons)
                 r.icons->Draw(ui, UiIconId::VbCartridge, tx + (tw - iconSize) / 2.0f, ty + (thumbH - iconSize) / 2.0f, iconSize,
                               alpha * (game.failed ? 0.3f : 0.6f * pulse));
         }
-        if (game.hasPack && !m_listView)
-            DrawPackBadge(ui, tx + tw - 3.5f, ty + 3.5f, kPackCardScale, alpha);
+        if (game.hasPack && !IsListView())
+            DrawPackBadge(ui, tx + tw - (m_overview ? 1.5f : 3.5f), ty + (m_overview ? 1.5f : 3.5f),
+                          m_overview ? 0.58f : kPackCardScale, alpha);
 
         // Name and region.
         const XrColor4f titleColor = WithAlpha(sel ? kMenuSelectionColor : kMenuTextColor, alpha);
         const XrColor4f dim = WithAlpha(kMenuDimTextColor, alpha);
-        if (m_listView)
+        if (m_overview)
+        {
+            const UiFontHandle font = sel ? r.captionBoldFont : r.captionFont;
+            DrawMetadata(ui, r, game, x + 1.0f, ty + thumbH + 0.8f, cardW - 2.0f, alpha, true, true);
+            ui.DrawText(font, title, x + 1.0f, TextY(ui, font, y + rowH - 5.0f), 1.0f, titleColor);
+        }
+        else if (IsListView())
         {
             const UiFontHandle font = sel ? r.bodyBoldFont : r.bodyFont;
             const float lx = x + kListTextOffset;

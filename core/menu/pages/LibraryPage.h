@@ -49,6 +49,7 @@ private:
     const bool m_recentView = false; // separate sidebar view, shared art/history
     void Play(int game);
     void ToggleView();
+    void ToggleOverview();
     void ToggleSort();
     void ApplySort(int index);
     void OpenSearch();

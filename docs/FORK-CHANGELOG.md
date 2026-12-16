@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild3 (development branch, not a published release)
+
+- Optional Homebrew-last priority in Settings > Library; applies before all Library sort priorities except Homebrew, never changes Recents. Settings v34 migrates v33.
+- Six-column, four-row overview toggle next to Search and accessible via L/X picker. Restores normal view on exit; compact metadata and native-size captions.
+- Native-scale normal Card titles to address irregular repeated thin letters; tighter amber frame around selected tiles replaces broad glow.
+- Dev ZIP suffix devbuild3; in-app version unchanged.
+
 ## devbuild2 (development branch, not a published release)
 
 - Editable display names in Game details, with blank to reset and B to cancel.
