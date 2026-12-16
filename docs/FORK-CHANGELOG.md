@@ -1,5 +1,12 @@
 # VBoyColorQOL changelog
 
+## devbuild6 (development branch, not a published release)
+
+- VB text-entry L/R shortcuts and labels; mode-based button labels and reset defaults independent of adapter connection.
+- Global standard gamepad X/Y menu mapping, separate from VB gameplay and per-game mappings (settings v35).
+- Protected Standard/VB profiles plus named custom standard-controller snapshots with local validated import/export, rename, update and delete.
+- Compact selection edge glow. Dev ZIP suffix devbuild6; in-app version unchanged.
+
 ## devbuild5 (development branch, not a published release)
 
 - US/JP and category choices filter to matching games, combining with search and color packs; display visible/total counts, preserve Recents.

@@ -7,13 +7,23 @@ VBoyColorQOL is an independent quality-of-life fork of [VBoy Color by yuk27](htt
 
 This is the first public beta of VBoyColorQOL, version `v1.0.0-beta.12.5`. It is not an official upstream release. No ROMs are included. Nintendo, Meta and Bliss-Box are not affiliated with this project.
 
-## Development build 5 (dev branch)
+## Development build 6 (dev branch)
 
-The devbuild5 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
+The devbuild6 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
 
 In Settings > Library, **Homebrew games at end of library** (off by default) places Homebrew after other visible games for A–Z, US/JP and score sorts. The category filters show only their category; Homebrew itself and chronological Recents remain unaffected. This preference is stored separately in the desktop/VR settings (v34, automatically migrates v33; back up before downgrading).
 
 The grid button immediately right of Search toggles **Compact view**, a six-column, four-row card layout. It is also available at the bottom of the L/X sort picker (Compact view: On/Off). Normal view switching is disabled while Compact view is active; turning it off restores the previous Card/List preference. Compact view is session-local; Recents retains its usual layout. Compact badges use Off / Unr / HB for categories. Full labels remain in regular views and Game details. Card and Compact views center titles and metadata groups independently; List view retains its existing alignment, with a tinted selected row and a slim amber indicator.
+
+### Controller presets
+
+Settings > Controls > Controller presets contains protected Standard and Virtual Boy controller mode entries and up to 24 named custom standard-controller snapshots. Select a preset with Left/Right, then Apply selected. Save current as new, Update selected, Rename selected and Delete selected operate on saved snapshots; delete requires a second confirmation. Standard/VB cannot be renamed or deleted. The VB entry uses the original GPA warning and mode-specific behavior, not merely a remap. Save your current standard bindings before applying a different snapshot. Custom presets do not change per-game overrides, VR laser/hand settings, display settings or saves.
+
+Custom snapshots include gameplay mappings, standard gamepad menu X/Y, and desktop hotkeys and painting tools. Desktop and PC VR preset collections are separate. To share a custom preset, use Copy preset or Export preset file; to import, use Paste preset or put the exported text file in the Settings data folder (normally roms/States), named controller-preset-import.txt (desktop) or controller-preset-import-vr.txt (VR), then choose Import preset file. Import validates platform, version, name and all mappings; it adds a snapshot without applying it or overwriting an existing name. Export replaces controller-preset-export.txt (or controller-preset-export-vr.txt). No online upload is required. Preset collections use controller-presets.txt / controller-presets-vr.txt in the Settings folder; back them up along with settings.
+
+Button mapping has global X (menu) and Y (menu) rows between B and L for standard controllers. They accept supported spare gamepad buttons (X/Y, shoulders, triggers, right stick click and extra buttons); essential navigation stays fixed. Quest X/Y and desktop keyboard shortcuts remain unchanged. Reset restores the selected mode's defaults even with no gamepad connected. Existing custom VB mappings are preserved; reset in VB mode maps physical VB A/B by label, not Xbox position. In text entry VB L deletes and R shifts.
+
+Settings format v35 migrates v34 and earlier. Back up before downgrading. Compact view also has a subtle edge glow.
 
 ## Download and setup
 

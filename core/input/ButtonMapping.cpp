@@ -80,6 +80,34 @@ void ApplyDefaultGamepadBindings(MappedButtons (&vbButtons)[16], bool byPosition
     setDefault(VBButtonBit::Select, EmuButton_Back);
 }
 
+bool IsMenuShortcutButton(int button)
+{
+    switch (button)
+    {
+    case EmuButton_X: case EmuButton_Y:
+    case EmuButton_LShoulder: case EmuButton_RShoulder:
+    case EmuButton_L2: case EmuButton_R2: case EmuButton_RThumb:
+    case EmuButton_U1: case EmuButton_U2: case EmuButton_U3: case EmuButton_U4: case EmuButton_U5:
+        return true;
+    default: return false;
+    }
+}
+
+uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[2])
+{
+    uint32_t result = raw & ~(ButtonMapping[EmuButton_X] | ButtonMapping[EmuButton_Y]);
+    uint32_t actions = 0;
+    for (int i = 0; i < 2; ++i)
+        for (const MappedButton &b : bindings[i].Buttons)
+            if (b.IsSet && b.InputDevice == DeviceGamepad && IsMenuShortcutButton(b.ButtonIndex))
+            {
+                const uint32_t mask = ButtonMapping[b.ButtonIndex];
+                result &= ~mask;
+                if (raw & mask) actions |= ButtonMapping[i == 0 ? EmuButton_X : EmuButton_Y];
+            }
+    return result | actions;
+}
+
 uint32_t GamepadCompanionBits(uint32_t bits)
 {
     auto also = [&bits](uint32_t from, uint32_t to)

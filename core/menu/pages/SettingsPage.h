@@ -26,6 +26,9 @@ public:
     MenuPage *moveScreenPage = nullptr;
     FolderPage *folderPage = nullptr;
     MenuPage *hotkeysPage = nullptr; // (the window app only)
+    MenuPage *controllerPresetsPage = nullptr;
+    // Called by the protected VB preset after navigating back here.
+    void SelectVirtualBoyPreset();
     MenuPage *supportPage = nullptr; // its own section at bottom of Settings
 
     void Init(UiRenderer &ui, const UiMenuResources &resources) override;

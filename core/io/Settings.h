@@ -117,7 +117,7 @@ struct AppSettings
     // defaults in place) on a mismatch rather than attempting migration,
     // except from version 11, whose layout is an exact prefix of this one
     // (12 only appended selectedShadePalette) - see Settings.cpp.
-    static constexpr int kVersion = 34;
+    static constexpr int kVersion = 35;
 
     // Move Screen / Follow Head. Only OpenXrApp's quad-layer pose consumes
     // these - meaningless on the flat pc2d debug build.
@@ -257,6 +257,12 @@ struct AppSettings
     // Version 34: optional Homebrew-last library priority (off by default).
     int32_t libraryHomebrewLast = 0;
 
+    // Version 35: standard gamepad menu shortcuts, separate from gameplay.
+    ButtonMapper::MappedButtons menuXY[2] = {
+        {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_X}, {}}},
+        {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_Y}, {}}}
+    };
+
     // Windows apps initialize both profiles once, then swap only on a mode
     // change. Existing v31 custom gameplay bindings belong to VB mode.
     void InitializeControllerProfiles();
@@ -281,7 +287,7 @@ struct AppSettings
     // Best-effort; failures are silently ignored. Takes Platform by
     // reference rather than storing one - this struct is memcpy'd whole
     // to/from disk (see Settings.cpp), so it must stay trivially copyable.
-    void Save(Platform &platform) const;
+    bool Save(Platform &platform) const;
 
     // Replaces every field; returns false (self left untouched) if the file
     // doesn't exist or its version doesn't match kVersion. The file is

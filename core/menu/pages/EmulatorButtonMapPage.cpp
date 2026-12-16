@@ -22,6 +22,9 @@ struct ButtonRow
 const ButtonRow kButtons[] = {
     {"A", UiIconId::ButtonA, VBButtonBit::A},
     {"B", UiIconId::ButtonB, VBButtonBit::B},
+    // Menu shortcuts, not extra VB gameplay bits. General standard profile only.
+    {"X (menu)", UiIconId::ButtonX, 16},
+    {"Y (menu)", UiIconId::ButtonY, 17},
     {"L", UiIconId::MapTriggerLeft, VBButtonBit::L},
     {"R", UiIconId::MapTriggerRight, VBButtonBit::R},
     {"Up", UiIconId::MapLeftUp, VBButtonBit::LeftUp},
@@ -41,7 +44,7 @@ constexpr int kButtonCount = static_cast<int>(sizeof(kButtons) / sizeof(kButtons
 
 // Just the physical-input name, or "-" when unbound - the row's icon already
 // says which VB button it is (matches the reference's SetMappingText).
-std::string BindingStr(const ButtonMapper::MappedButton &b, ButtonMappingProfile profile)
+std::string BindingStr(const ButtonMapper::MappedButton &b, bool vbMode)
 {
     if (!b.IsSet)
         return "-";
@@ -82,7 +85,7 @@ std::string BindingStr(const ButtonMapper::MappedButton &b, ButtonMappingProfile
         using namespace ButtonMapper;
         // In GPA mode, this *is* the original Virtual Boy controller. Show
         // its physical two D-pads and shoulders rather than Xbox names.
-        if (IsGpaAdapterActive())
+        if (vbMode)
         {
             switch (static_cast<uint32_t>(b.ButtonIndex))
             {
@@ -135,7 +138,7 @@ void EmulatorButtonMapPage::Init(UiRenderer &ui, const UiMenuResources &resource
     // The icon identifies the emulated button; it is not either of the two
     // selectable physical bindings and therefore never receives focus tint.
     list->TintIconOnSelect = false;
-    list->AddHeader("Virtual Boy buttons");
+    list->AddHeader("Button mappings");
 
     // One row per VB button: its icon plus two side-by-side binding columns
     // (primary + secondary). Left/Right pick the column, pressing it rebinds
@@ -193,7 +196,23 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
     {
         if (*waitingForRelease)
             return;
-        Target()[vbBit].Buttons[column] = button;
+        if (vbBit >= 16)
+        {
+            // Cancel on an unsupported input, rather than trapping the user
+            // in capture. X/Y are global gamepad menu actions, not VB bits.
+            bool valid = button.InputDevice == ButtonMapper::DeviceGamepad &&
+                         ButtonMapper::IsMenuShortcutButton(button.ButtonIndex);
+            const int other = 1 - static_cast<int>(vbBit - 16);
+            for (const auto &binding : m_settings->menuXY[other].Buttons)
+                if (binding.IsSet && binding.InputDevice == button.InputDevice &&
+                    binding.ButtonIndex == button.ButtonIndex)
+                    valid = false;
+            if (valid) m_settings->menuXY[vbBit - 16].Buttons[column] = button;
+            // Assigning the other action's current primary key swaps it
+            // via Reset or a spare button; no accidental dual action.
+        }
+        else
+            Target()[vbBit].Buttons[column] = button;
         RefreshLabels();
         SetCaptureHook(nullptr);
         SetRawCaptureHook(nullptr);
@@ -217,6 +236,11 @@ void EmulatorButtonMapPage::ResetMapping()
         return;
 
     ApplyDefaultMapping(true);
+    if (m_game.empty() && !m_settings->virtualBoyControllerMode)
+    {
+        m_settings->menuXY[0] = {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_X}, {}}};
+        m_settings->menuXY[1] = {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_Y}, {}}};
+    }
     RefreshLabels();
 }
 
@@ -242,7 +266,7 @@ void EmulatorButtonMapPage::ApplyDefaultMapping(bool overwrite)
 
     // Slot 1 is the gamepad: A/B by position in the window and phone apps,
     // by label in VR (see ButtonMapper::ApplyDefaultGamepadBindings).
-    ApplyDefaultGamepadBindings(Target(), m_mappingProfile != ButtonMappingProfile::Vr);
+    ApplyDefaultGamepadBindings(Target(), m_mappingProfile != ButtonMappingProfile::Vr && !m_settings->virtualBoyControllerMode);
 
     if (m_mappingProfile == ButtonMappingProfile::Desktop)
     {
@@ -310,9 +334,13 @@ void EmulatorButtonMapPage::RefreshLabels(bool save)
         return;
     for (int i = 0; i < kButtonCount; ++i)
     {
-        const ButtonMapper::MappedButtons &pair = Target()[kButtons[i].vbBit];
-        m_rowEntries[i]->SetText(BindingStr(pair.Buttons[0], m_mappingProfile));
-        m_rowEntries[i]->SetSecondaryText(BindingStr(pair.Buttons[1], m_mappingProfile));
+        const uint32_t bit = kButtons[i].vbBit;
+        const bool menuXY = bit >= 16;
+        m_rowEntries[i]->Visible = !menuXY || (m_game.empty() && !m_settings->virtualBoyControllerMode &&
+                                               m_mappingProfile != ButtonMappingProfile::Phone);
+        const ButtonMapper::MappedButtons &pair = menuXY ? m_settings->menuXY[bit - 16] : Target()[bit];
+        m_rowEntries[i]->SetText(BindingStr(pair.Buttons[0], m_settings->virtualBoyControllerMode));
+        m_rowEntries[i]->SetSecondaryText(BindingStr(pair.Buttons[1], m_settings->virtualBoyControllerMode));
     }
 
     if (!save)

@@ -168,6 +168,11 @@ namespace
         const float bottom = std::round((y + h) * s) / s;
         const float edge = std::max(1.0f, std::round(0.75f * s)) / s;
         constexpr float radius = 3.0f;
+        // Compact gaps are much narrower than Card gaps: a one-pixel
+        // soft edge adds a little emphasis without touching another tile.
+        const float halo = 1.0f / s;
+        ui.DrawQuadRounded(left - halo, top - halo, right - left + 2 * halo, bottom - top + 2 * halo,
+                           WithAlpha({1.0f, 0.79f, 0.34f, 0.10f}, alpha), radius + halo);
         ui.DrawQuadRounded(left, top, right - left, bottom - top,
                            WithAlpha(kMenuSelectionColor, alpha), radius);
         ui.DrawQuadRounded(left + edge, top + edge, right - left - 2 * edge, bottom - top - 2 * edge,

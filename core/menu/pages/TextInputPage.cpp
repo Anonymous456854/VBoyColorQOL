@@ -1,4 +1,5 @@
 #include "menu/pages/TextInputPage.h"
+#include "io/Settings.h"
 #include "io/Platform.h"
 #include "menu/pages/AppMenuLayout.h"
 
@@ -426,12 +427,28 @@ void TextInputPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         m_keyboard->m_shift = !m_keyboard->m_shift;
         m_keyboard->m_symbols = false;
     };
+    // VB has no physical X/Y; its shoulders perform the same keyboard
+    // shortcuts without changing standard or Quest button behavior.
+    m_menu.LPress = [this]()
+    {
+        if (m_res && m_res->settings && m_res->settings->virtualBoyControllerMode) TypeBackspace();
+    };
+    m_menu.RPress = [this]()
+    {
+        if (m_res && m_res->settings && m_res->settings->virtualBoyControllerMode)
+        {
+            m_keyboard->m_shift = !m_keyboard->m_shift;
+            m_keyboard->m_symbols = false;
+        }
+    };
     m_menu.Init();
 }
 
 std::vector<MenuHint> TextInputPage::Hints() const
 {
-    return {{UiIconId::ButtonA, "Type"}, {UiIconId::ButtonX, "Delete"}, {UiIconId::ButtonY, "Shift"}, {UiIconId::ButtonB, "Back"}};
+    const bool vb = m_res && m_res->settings && m_res->settings->virtualBoyControllerMode;
+    return {{UiIconId::ButtonA, "Type"}, {vb ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Delete"},
+            {vb ? UiIconId::MapTriggerRight : UiIconId::ButtonY, "Shift"}, {UiIconId::ButtonB, "Back"}};
 }
 
 void TextInputPage::Open(const std::string &title, const std::string &text, bool hidden,

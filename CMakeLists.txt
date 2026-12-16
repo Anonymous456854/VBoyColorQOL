@@ -286,6 +286,7 @@ add_library(vbgo_app STATIC
     core/menu/pages/SettingsPage.cpp
     core/menu/pages/AboutPage.cpp
     core/menu/pages/EmulatorButtonMapPage.cpp
+    core/menu/pages/ControllerPresetsPage.cpp
     core/menu/pages/MoveScreenPage.cpp
     core/menu/pages/FolderPage.cpp
     core/menu/pages/GameControlsPage.cpp

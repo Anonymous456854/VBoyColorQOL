@@ -351,7 +351,7 @@ void AppMenu::InitPages(UiRenderer &ui)
 {
     MenuPage *pages[] = {&m_libraryPage,      &m_recentPage, &m_saveStatesPage, &m_settingsPage, &m_emulatorButtonMapPage,
                          &m_moveScreenPage,   &m_folderPage,     &m_gameControlsPage, &m_achievementsPage,
-                         &m_textInputPage,    &m_hotkeysPage,    &m_supportPage};
+                         &m_textInputPage,    &m_hotkeysPage,    &m_controllerPresetsPage, &m_supportPage};
     for (MenuPage *page : pages)
     {
         page->Navigate = [this](MenuPage *target, int dir) { StartTransition(target, dir); };
@@ -369,6 +369,7 @@ void AppMenu::InitPages(UiRenderer &ui)
     m_achievementsPage.sidebarItem = SidebarAchievements;
     m_textInputPage.sidebarItem = SidebarAchievements;
     m_hotkeysPage.sidebarItem = SidebarSettings;
+    m_controllerPresetsPage.sidebarItem = SidebarSettings;
     m_supportPage.sidebarItem = SidebarSettings; // reached through Settings > Support
 
     // Cross-page links
@@ -378,6 +379,9 @@ void AppMenu::InitPages(UiRenderer &ui)
     m_moveScreenPage.settingsPage = &m_settingsPage;
     m_settingsPage.folderPage = &m_folderPage;
     m_settingsPage.hotkeysPage = &m_hotkeysPage;
+    m_settingsPage.controllerPresetsPage = &m_controllerPresetsPage;
+    m_controllerPresetsPage.settingsPage = &m_settingsPage;
+    m_controllerPresetsPage.textInput = &m_textInputPage;
     m_settingsPage.supportPage = &m_supportPage;
     m_recentPage.gameControlsPage = &m_gameControlsPage;
     m_hotkeysPage.settingsPage = &m_settingsPage;
@@ -906,11 +910,22 @@ void AppMenu::Update(uint32_t buttonStates[3], uint32_t lastButtonStates[3], flo
 
     // A pointer action may have resumed gameplay. Do not update the old
     // menu again with the same input, but still apply suppression below.
+    // Translate only menu copies, never the raw states used by capture,
+    // gameplay, or the Select+Start suppression logic.
+    uint32_t menuStates[3] = {buttonStates[0], buttonStates[1], buttonStates[2]};
+    uint32_t previousMenuStates[3] = {lastButtonStates[0], lastButtonStates[1], lastButtonStates[2]};
+    if (m_resources.settings && !m_resources.settings->virtualBoyControllerMode &&
+        m_resources.buttonMappingProfile != ButtonMappingProfile::Phone &&
+        !(m_currentPage && m_currentPage->Capturing()))
+    {
+        menuStates[0] = ButtonMapper::MapMenuXY(menuStates[0], m_resources.settings->menuXY);
+        previousMenuStates[0] = ButtonMapper::MapMenuXY(previousMenuStates[0], m_resources.settings->menuXY);
+    }
     if (m_open && m_sidebarFocus)
-        m_sidebarMenu.Update(buttonStates, lastButtonStates, deltaSeconds);
+        m_sidebarMenu.Update(menuStates, previousMenuStates, deltaSeconds);
     else if (m_open && m_transitionState <= 0.0f && m_currentPage)
     {
-        m_currentPage->Update(buttonStates, lastButtonStates, deltaSeconds);
+        m_currentPage->Update(menuStates, previousMenuStates, deltaSeconds);
         if (m_sidebarFocus) // (it moved to the sidebar meanwhile)
             m_currentPage->SetFocused(false);
     }

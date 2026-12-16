@@ -160,8 +160,11 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         list->AddEntry("Hotkeys", [this](MenuItem *)
                        { if (hotkeysPage) Navigate(hotkeysPage, 1); }, nullptr, nullptr, UiIconId::Mapping)
             ->opensPage = true;
-    // Below Hotkeys on the desktop; in the VR app (which has no
-    // Hotkeys page), directly below VR hand controllers.
+    if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
+        list->AddEntry("Controller presets", [this](MenuItem *) {
+            if (controllerPresetsPage) Navigate(controllerPresetsPage, 1);
+        }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
+    // Retain the original toggle as a shortcut to the protected VB mode.
     if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
     {
         auto mode = list->AddEntry("Virtual Boy controller mode", [this](MenuItem *)
@@ -543,6 +546,11 @@ void SettingsPage::RefreshVrControllerLabel()
 {
     if (m_vrControllersEntry && m_settings)
         m_vrControllersEntry->SetText(m_settings->virtualBoyControllerMode ? "VR hand controllers" : "VR laser pointer");
+}
+
+void SettingsPage::SelectVirtualBoyPreset()
+{
+    if (m_settings && !m_settings->virtualBoyControllerMode) RequestControllerMode();
 }
 
 void SettingsPage::RequestControllerMode()

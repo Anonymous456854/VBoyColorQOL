@@ -181,12 +181,12 @@ namespace
         setDefault(VBButtonBit::Select, GLFW_KEY_BACKSPACE);
         // The gamepad as on other emulators: A/B where the Virtual Boy has
         // them (VBoyColorVR.exe keeps A on A - see ApplyDefaultGamepadBindings).
-        if (!settings.gamepadByPosition)
+        if (!settings.virtualBoyControllerMode && !settings.gamepadByPosition)
         {
             MigrateGamepadAToPosition(settings.vbButtons);
             settings.gamepadByPosition = true;
         }
-        ApplyDefaultGamepadBindings(settings.vbButtons, true);
+        ApplyDefaultGamepadBindings(settings.vbButtons, !settings.virtualBoyControllerMode);
     }
 
     // Where the game screen goes in a w x h window, the Virtual Boy's shape

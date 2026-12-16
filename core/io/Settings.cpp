@@ -69,6 +69,8 @@ namespace
             return offsetof(AppSettings, clockSize);
         case 33:
             return offsetof(AppSettings, libraryHomebrewLast);
+        case 34:
+            return offsetof(AppSettings, menuXY);
         default:
             return 0;
         }
@@ -121,14 +123,16 @@ void AppSettings::SetControllerMode(bool enabled)
     virtualBoyControllerMode = enabled;
 }
 
-void AppSettings::Save(Platform &platform) const
+bool AppSettings::Save(Platform &platform) const
 {
     std::vector<uint8_t> bytes(sizeof(int) + sizeof(AppSettings));
     const int version = kVersion;
     std::memcpy(bytes.data(), &version, sizeof(version));
     std::memcpy(bytes.data() + sizeof(version), this, sizeof(AppSettings));
-    if (!platform.WriteRomsFile(platform.SettingsFileName(), true, bytes.data(), bytes.size()))
+    const bool saved = platform.WriteRomsFile(platform.SettingsFileName(), true, bytes.data(), bytes.size());
+    if (!saved)
         std::fprintf(stderr, "[Settings] Could not save settings.\n");
+    return saved;
 }
 
 bool AppSettings::Load(Platform &platform)

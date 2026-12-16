@@ -26,6 +26,7 @@ public:
 
     void Init(UiRenderer &ui, const UiMenuResources &resources) override;
     std::string Title() const override { return "Button mapping"; }
+    void OnShow() override { if (!m_rowEntries.empty()) RefreshLabels(false); }
     std::string Subtitle() const override { return m_game.empty() ? "Settings" : m_gameTitle; }
 
     // Edit a game's own mapping (game: RomEntry::name; it starts from the

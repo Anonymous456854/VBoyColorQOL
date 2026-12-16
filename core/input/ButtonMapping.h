@@ -116,6 +116,11 @@ namespace ButtonMapper {
     // are (a gamepad bitmask in, the same with those bits added).
     uint32_t GamepadCompanionBits(uint32_t gamepadBits);
 
+    // Standard menu X/Y only. Keep essential navigation and Edit/Guide
+    // controls fixed so a custom preset cannot lock the user out of menus.
+    bool IsMenuShortcutButton(int button);
+    uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[2]);
+
     // The window and phone apps' settings from before by-position A/B
     // (settings version < 21) still hold the old default (A on A, B on B):
     // swap those two to the new one, once. Anything else the player mapped
