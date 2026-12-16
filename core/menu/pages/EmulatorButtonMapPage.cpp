@@ -200,16 +200,36 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
         {
             // Cancel on an unsupported input, rather than trapping the user
             // in capture. X/Y are global gamepad menu actions, not VB bits.
-            bool valid = button.InputDevice == ButtonMapper::DeviceGamepad &&
-                         ButtonMapper::IsMenuShortcutButton(button.ButtonIndex);
-            const int other = 1 - static_cast<int>(vbBit - 16);
-            for (const auto &binding : m_settings->menuXY[other].Buttons)
-                if (binding.IsSet && binding.InputDevice == button.InputDevice &&
-                    binding.ButtonIndex == button.ButtonIndex)
-                    valid = false;
-            if (valid) m_settings->menuXY[vbBit - 16].Buttons[column] = button;
-            // Assigning the other action's current primary key swaps it
-            // via Reset or a spare button; no accidental dual action.
+            const bool valid = button.InputDevice == ButtonMapper::DeviceGamepad &&
+                               ButtonMapper::IsMenuShortcutButton(button.ButtonIndex);
+            if (valid)
+            {
+                const int action = static_cast<int>(vbBit - 16), other = 1 - action;
+                auto &slot = m_settings->menuXY[action].Buttons[column];
+                const auto previous = slot;
+                // Swap a conflicting physical shortcut rather than firing
+                // both actions. Remove redundant copies of the old key.
+                for (auto &binding : m_settings->menuXY[other].Buttons)
+                    if (binding.IsSet && binding.InputDevice == button.InputDevice &&
+                        binding.ButtonIndex == button.ButtonIndex)
+                        binding = previous;
+                slot = button;
+                for (auto &binding : m_settings->menuXY[action].Buttons)
+                    if (&binding != &slot && previous.IsSet && binding.IsSet &&
+                        binding.InputDevice == previous.InputDevice && binding.ButtonIndex == previous.ButtonIndex)
+                        for (const auto &otherBinding : m_settings->menuXY[other].Buttons)
+                            if (otherBinding.IsSet && otherBinding.InputDevice == binding.InputDevice &&
+                                otherBinding.ButtonIndex == binding.ButtonIndex)
+                                binding = {};
+            }
+            else
+            {
+                // Unchanged on unsupported or cancel input.
+                RefreshLabels(false);
+                SetCaptureHook(nullptr);
+                SetRawCaptureHook(nullptr);
+                return;
+            }
         }
         else
             Target()[vbBit].Buttons[column] = button;

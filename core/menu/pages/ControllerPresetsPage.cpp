@@ -184,7 +184,12 @@ void ControllerPresetsPage::OnShow()
     m_readFailed = bytes.empty() ? m_platform->RomsFileExists(CollectionFile(), true) :
                                   !Parse(std::string(bytes.begin(), bytes.end()), items);
     if (!m_readFailed) m_presets = std::move(items);
-    else Status("Preset file unreadable - not overwritten");
+    else
+    {
+        // Do not display/apply a stale collection from another data folder.
+        m_presets.clear();
+        Status("Preset file unreadable - not overwritten");
+    }
     m_selected = std::clamp(m_selected, 0, int(m_presets.size()) + 1);
     m_deleteConfirm = false;
     Refresh();
