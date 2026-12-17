@@ -71,7 +71,7 @@ std::string ControllerPresetsPage::CollectionFile() const
 std::string ControllerPresetsPage::Serialize(const std::vector<Preset> &items) const
 {
     std::ostringstream out;
-    out << "VBoyColorQOL-controller-presets 2 shared " << items.size() << '\n';
+    out << "VBoyColorQOL-controller-presets 3 shared " << items.size() << '\n';
     for (const auto &p : items)
     {
         out << (p.vr ? "vr" : "desktop") << ' ' << std::quoted(p.name) << '\n';
@@ -91,25 +91,28 @@ bool ControllerPresetsPage::Parse(const std::string &text, std::vector<Preset> &
     std::string magic, platform;
     int version = 0, count = 0;
     if (!(in >> magic >> version >> platform >> count) || magic != "VBoyColorQOL-controller-presets" ||
-        !((version == 1 && (platform == "vr" || platform == "desktop")) || (version == 2 && platform == "shared")) ||
+        !((version == 1 && (platform == "vr" || platform == "desktop")) || ((version == 2 || version == 3) && platform == "shared")) ||
         count < 0 || count > int(kMaxPresets)) return false;
     std::vector<Preset> parsed;
     for (int i = 0; i < count; ++i)
     {
         Preset p;
         std::string origin = platform;
-        if (version == 2 && !(in >> origin)) return false;
+        if (version >= 2 && !(in >> origin)) return false;
         if (origin != "vr" && origin != "desktop") return false;
         p.vr = origin == "vr";
         if (!(in >> std::quoted(p.name)) || !ValidName(p.name)) return false;
         for (const auto &old : parsed) if (Fold(old.name) == Fold(p.name)) return false;
         for (auto &pair : p.buttons) for (auto &b : pair.Buttons)
             if (!ReadBinding(in, b, false, p.vr)) return false;
-        for (auto &pair : p.menuXY) for (auto &b : pair.Buttons)
-            if (!ReadBinding(in, b, true, p.vr)) return false;
-        for (const auto &x : p.menuXY[0].Buttons)
-            for (const auto &y : p.menuXY[1].Buttons)
-                if (x.IsSet && y.IsSet && x.ButtonIndex == y.ButtonIndex) return false;
+        for (int i = 0; i < (version >= 3 ? 3 : 2); ++i)
+            for (auto &b : p.menuXY[i].Buttons)
+                if (!ReadBinding(in, b, true, p.vr)) return false;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < i; ++j)
+                for (const auto &x : p.menuXY[i].Buttons)
+                    for (const auto &y : p.menuXY[j].Buttons)
+                        if (x.IsSet && y.IsSet && x.ButtonIndex == y.ButtonIndex) return false;
         int hotkeys, painting;
         if (!(in >> hotkeys >> painting) || hotkeys < 0 || hotkeys > 1 || painting < 0 || painting > 1) return false;
         p.hotkeysSet = hotkeys != 0;
@@ -163,7 +166,7 @@ ControllerPresetsPage::Preset ControllerPresetsPage::Snapshot(const std::string 
     // of mislabeling hardware-specific bindings as a standard controller.
     const bool vb = m_settings->virtualBoyControllerMode;
     for (int i = 0; i < 16; ++i) p.buttons[i] = vb ? m_settings->inactiveVbButtons[i] : m_settings->vbButtons[i];
-    for (int i = 0; i < 2; ++i) p.menuXY[i] = m_settings->menuXY[i];
+    for (int i = 0; i < 3; ++i) p.menuXY[i] = m_settings->menuXY[i];
     for (int i = 0; i < kHotkeySlots; ++i) p.hotkeys[i] = vb ? m_settings->inactiveHotkeys[i] : m_settings->hotkeys[i];
     p.hotkeysSet = vb ? m_settings->inactiveHotkeysSet : m_settings->hotkeysSet;
     p.paintingTools = vb ? m_settings->inactivePaintingTools : m_settings->paintingTools;
@@ -316,7 +319,7 @@ void ControllerPresetsPage::Apply()
                 m_settings->vbButtons[i] = merged;
             }
         }
-        for (int i = 0; i < 2; ++i) m_settings->menuXY[i] = p.menuXY[i];
+        for (int i = 0; i < 3; ++i) m_settings->menuXY[i] = p.menuXY[i];
         if (!m_vr && !p.vr)
         {
             for (int i = 0; i < kHotkeySlots; ++i) m_settings->hotkeys[i] = p.hotkeys[i];

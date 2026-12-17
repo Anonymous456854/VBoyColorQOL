@@ -154,6 +154,10 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
         list->AddEntry("Controller presets", [this](MenuItem *) {
             if (controllerPresetsPage) Navigate(controllerPresetsPage, 1);
         }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
+    if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
+        list->AddEntry("Input tester", [this](MenuItem *) {
+            if (inputTester) Navigate(inputTester, 1);
+        }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
     // (a flat window or phone has no screen to place)
     if (resources.buttonMappingProfile == ButtonMappingProfile::Vr)
         list->AddEntry("Adjust screen", [this](MenuItem *)

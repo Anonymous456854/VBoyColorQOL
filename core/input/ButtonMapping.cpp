@@ -84,7 +84,7 @@ bool IsMenuShortcutButton(int button)
 {
     switch (button)
     {
-    case EmuButton_X: case EmuButton_Y:
+    case EmuButton_X: case EmuButton_Y: case EmuButton_LThumb:
     case EmuButton_LShoulder: case EmuButton_RShoulder:
     case EmuButton_L2: case EmuButton_R2: case EmuButton_RThumb:
     case EmuButton_U1: case EmuButton_U2: case EmuButton_U3: case EmuButton_U4: case EmuButton_U5:
@@ -93,17 +93,17 @@ bool IsMenuShortcutButton(int button)
     }
 }
 
-uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[2])
+uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[3])
 {
-    uint32_t result = raw & ~(ButtonMapping[EmuButton_X] | ButtonMapping[EmuButton_Y]);
+    uint32_t result = raw & ~(ButtonMapping[EmuButton_X] | ButtonMapping[EmuButton_Y] | ButtonMapping[EmuButton_LThumb]);
     uint32_t actions = 0;
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 3; ++i)
         for (const MappedButton &b : bindings[i].Buttons)
             if (b.IsSet && b.InputDevice == DeviceGamepad && IsMenuShortcutButton(b.ButtonIndex))
             {
                 const uint32_t mask = ButtonMapping[b.ButtonIndex];
                 result &= ~mask;
-                if (raw & mask) actions |= ButtonMapping[i == 0 ? EmuButton_X : EmuButton_Y];
+                if (raw & mask) actions |= ButtonMapping[i == 0 ? EmuButton_X : i == 1 ? EmuButton_Y : EmuButton_LThumb];
             }
     return result | actions;
 }
@@ -122,6 +122,17 @@ uint32_t GamepadCompanionBits(uint32_t bits)
     also(EmuButton_L2, EmuButton_LShoulder);
     also(EmuButton_R2, EmuButton_RShoulder);
     return bits;
+}
+
+uint32_t GamepadCompanionBits(uint32_t bits, const MappedButtons (&mapping)[16])
+{
+    if (GamepadCompanionBits(bits) == bits) return bits;
+    uint32_t assigned = 0;
+    for (const auto &pair : mapping)
+        for (const auto &b : pair.Buttons)
+            if (b.IsSet && b.InputDevice == DeviceGamepad && b.ButtonIndex >= 0 && b.ButtonIndex < EmuButtonCount)
+                assigned |= ButtonMapping[b.ButtonIndex];
+    return bits | GamepadCompanionBits(bits & ~assigned);
 }
 
 void MigrateGamepadAToPosition(MappedButtons (&vbButtons)[16])

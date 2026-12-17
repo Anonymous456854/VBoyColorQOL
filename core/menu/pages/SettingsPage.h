@@ -26,6 +26,7 @@ public:
     MenuPage *moveScreenPage = nullptr;
     FolderPage *folderPage = nullptr;
     MenuPage *hotkeysPage = nullptr; // (the window app only)
+    MenuPage *inputTester = nullptr;
     MenuPage *controllerPresetsPage = nullptr;
     MenuPage *supportPage = nullptr; // its own section at bottom of Settings
 

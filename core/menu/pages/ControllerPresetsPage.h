@@ -31,7 +31,9 @@ private:
         std::string name;
         bool vr = false; // platform of the saved bindings
         ButtonMapper::MappedButtons buttons[16]{};
-        ButtonMapper::MappedButtons menuXY[2]{};
+        ButtonMapper::MappedButtons menuXY[3] = {
+            {}, {}, {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_LThumb}, {}}}
+        };
         Hotkey hotkeys[kHotkeySlots]{};
         bool hotkeysSet = false;
         bool paintingTools = false;

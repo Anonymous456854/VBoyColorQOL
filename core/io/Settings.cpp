@@ -69,6 +69,8 @@ namespace
             return offsetof(AppSettings, clockSize);
         case 33:
             return offsetof(AppSettings, libraryHomebrewLast);
+        case 35:
+            return offsetof(AppSettings, menuXY) + 2 * sizeof(ButtonMapper::MappedButtons);
         case 34:
             return offsetof(AppSettings, menuXY);
         default:

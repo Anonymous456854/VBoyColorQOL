@@ -25,6 +25,7 @@ const ButtonRow kButtons[] = {
     // Menu shortcuts, not extra VB gameplay bits. General standard profile only.
     {"X (menu)", UiIconId::ButtonX, 16},
     {"Y (menu)", UiIconId::ButtonY, 17},
+    {"Edit (L3)", UiIconId::MapSelect, 18},
     {"L", UiIconId::MapTriggerLeft, VBButtonBit::L},
     {"R", UiIconId::MapTriggerRight, VBButtonBit::R},
     {"Up", UiIconId::MapLeftUp, VBButtonBit::LeftUp},
@@ -118,8 +119,8 @@ std::string BindingStr(const ButtonMapper::MappedButton &b, bool vbMode)
         case EmuButton_L2: return "LT";
         case EmuButton_R2: return "RT";
         case EmuButton_Enter: return "Start";
-        case EmuButton_LThumb: return "Left stick click";
-        case EmuButton_RThumb: return "Right stick click";
+        case EmuButton_LThumb: return "L3";
+        case EmuButton_RThumb: return "R3";
         default: break;
         }
     }
@@ -187,40 +188,40 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
         m_rowEntries[buttonIndex]->SetSecondaryText("press...");
     const uint32_t vbBit = kButtons[buttonIndex].vbBit;
 
-    // Two-phase: first wait for every button already held (the one that
-    // triggered this row's select) to be released, then watch for the next
-    // fresh press - otherwise the very select press that opened this
-    // capture would immediately "bind" itself.
-    auto waitingForRelease = std::make_shared<bool>(true);
-    SetRawCaptureHook([this, vbBit, column, waitingForRelease](const ButtonMapper::MappedButton &button)
+    // Raw callbacks already report rising edges. Ignore the opening frame
+    // without demanding simultaneous neutral input from every device.
+    auto openingFrame = std::make_shared<bool>(true);
+    SetRawCaptureHook([this, vbBit, column, openingFrame](const ButtonMapper::MappedButton &button)
     {
-        if (*waitingForRelease)
+        if (*openingFrame)
             return;
         if (vbBit >= 16)
         {
             // Cancel on an unsupported input, rather than trapping the user
-            // in capture. X/Y are global gamepad menu actions, not VB bits.
+            // in capture. These are global gamepad menu actions, not VB bits.
             const bool valid = button.InputDevice == ButtonMapper::DeviceGamepad &&
                                ButtonMapper::IsMenuShortcutButton(button.ButtonIndex);
             if (valid)
             {
-                const int action = static_cast<int>(vbBit - 16), other = 1 - action;
-                auto &slot = m_settings->menuXY[action].Buttons[column];
+                auto &slot = m_settings->menuXY[vbBit - 16].Buttons[column];
                 const auto previous = slot;
-                // Swap a conflicting physical shortcut rather than firing
-                // both actions. Remove redundant copies of the old key.
-                for (auto &binding : m_settings->menuXY[other].Buttons)
-                    if (binding.IsSet && binding.InputDevice == button.InputDevice &&
-                        binding.ButtonIndex == button.ButtonIndex)
-                        binding = previous;
-                slot = button;
-                for (auto &binding : m_settings->menuXY[action].Buttons)
-                    if (&binding != &slot && previous.IsSet && binding.IsSet &&
-                        binding.InputDevice == previous.InputDevice && binding.ButtonIndex == previous.ButtonIndex)
-                        for (const auto &otherBinding : m_settings->menuXY[other].Buttons)
-                            if (otherBinding.IsSet && otherBinding.InputDevice == binding.InputDevice &&
-                                otherBinding.ButtonIndex == binding.ButtonIndex)
+                if (!previous.IsSet || previous.ButtonIndex != button.ButtonIndex)
+                {
+                    bool swapped = false;
+                    for (auto &pair : m_settings->menuXY)
+                        for (auto &binding : pair.Buttons)
+                            if (&binding != &slot && binding.IsSet && binding.ButtonIndex == button.ButtonIndex)
+                            {
+                                binding = swapped ? ButtonMapper::MappedButton{} : previous;
+                                swapped = true;
+                            }
+                    slot = button;
+                    // Older profiles can have both columns bound identically.
+                    if (swapped && previous.IsSet)
+                        for (auto &binding : m_settings->menuXY[vbBit - 16].Buttons)
+                            if (&binding != &slot && binding.IsSet && binding.ButtonIndex == previous.ButtonIndex)
                                 binding = {};
+                }
             }
             else
             {
@@ -237,15 +238,9 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
         SetCaptureHook(nullptr);
         SetRawCaptureHook(nullptr);
     });
-    SetCaptureHook([waitingForRelease](uint32_t *buttonState, uint32_t *) -> bool
+    SetCaptureHook([openingFrame](uint32_t *, uint32_t *) -> bool
     {
-        if (*waitingForRelease)
-        {
-            if (!buttonState[0] && !buttonState[1] && !buttonState[2])
-                *waitingForRelease = false;
-        }
-        // This hook only suspends menu navigation and waits for release.
-        // Actual bindings exclusively arrive through RawCaptureHook.
+        *openingFrame = false;
         return true;
     });
 }
@@ -258,6 +253,7 @@ void EmulatorButtonMapPage::ResetMapping()
     ApplyDefaultMapping(true);
     if (m_game.empty() && !m_settings->virtualBoyControllerMode)
     {
+        m_settings->menuXY[2] = {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_LThumb}, {}}};
         m_settings->menuXY[0] = {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_X}, {}}};
         m_settings->menuXY[1] = {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_Y}, {}}};
     }

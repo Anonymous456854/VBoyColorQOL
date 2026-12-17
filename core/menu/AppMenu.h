@@ -16,6 +16,7 @@
 #include "menu/pages/TextInputPage.h"
 #include "menu/pages/HotkeysPage.h"
 #include "menu/pages/ControllerPresetsPage.h"
+#include "menu/pages/InputTesterPage.h"
 #include "menu/pages/SupportPage.h"
 #include "input/Hotkeys.h"
 #include "achievements/Achievements.h"
@@ -258,6 +259,7 @@ private:
     TextInputPage m_textInputPage;
     HotkeysPage m_hotkeysPage;
     ControllerPresetsPage m_controllerPresetsPage;
+    InputTesterPage m_inputTester;
     SupportPage m_supportPage;
     GameControls m_gameControls;
 

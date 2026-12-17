@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <string>
 
 #ifdef _WIN32
@@ -69,6 +70,8 @@ namespace
                 if (pad.buttons[glfwButton] == GLFW_PRESS)
                     out.bits |= ButtonMapping[emuButton];
             };
+            button(GLFW_GAMEPAD_BUTTON_LEFT_THUMB, EmuButton_LThumb);
+            button(GLFW_GAMEPAD_BUTTON_RIGHT_THUMB, EmuButton_RThumb);
             button(GLFW_GAMEPAD_BUTTON_A, EmuButton_A);
             button(GLFW_GAMEPAD_BUTTON_B, EmuButton_B);
             button(GLFW_GAMEPAD_BUTTON_X, EmuButton_X);
@@ -117,7 +120,7 @@ namespace
             EmuButton_Back, EmuButton_Enter,
             EmuButton_LThumb, EmuButton_RThumb,
             EmuButton_L2, EmuButton_R2,
-            EmuButton_U1, EmuButton_U2, EmuButton_U3, EmuButton_U4
+            EmuButton_U1, EmuButton_U2, EmuButton_U3, EmuButton_U4, EmuButton_U5
         };
         // Bliss-Box Gamer-Pro Advanced's HID layout for a real Virtual Boy pad.
         // Unlike an Xbox pad, Start/Select are HID buttons 6/5, L/R are 7/8,
@@ -134,11 +137,10 @@ namespace
             static_cast<int>(sizeof(rawButtonToEmu) / sizeof(rawButtonToEmu[0]));
         constexpr int gpaButtonCount =
             static_cast<int>(sizeof(gpaVirtualBoyToEmu) / sizeof(gpaVirtualBoyToEmu[0]));
-        // Many raw pads use axis 2/3 for triggers, resting at -1. Treating
-        // those as a right stick would hold a direction forever and also
-        // prevent the button-mapping screen from waiting for button release.
-        static bool rightAxesChecked[GLFW_JOYSTICK_LAST + 1] = {};
-        static bool hasCenteredRightAxes[GLFW_JOYSTICK_LAST + 1] = {};
+        // Keep trigger axes resting at an endpoint out of stick navigation.
+        struct Layout { int count = -1, right = -1, triggers[2] = {-1,-1}; };
+        static Layout layouts[GLFW_JOYSTICK_LAST + 1];
+        static bool gpaAxisChecked[GLFW_JOYSTICK_LAST + 1] = {};
         bool gpaDetected = false;
 
         for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST; ++jid)
@@ -147,7 +149,8 @@ namespace
             if (!glfwJoystickPresent(jid) || (isBlissBox && !g_virtualBoyControllerMode) ||
                 (!isBlissBox && glfwJoystickIsGamepad(jid)))
             {
-                rightAxesChecked[jid] = false;
+                layouts[jid] = {};
+                gpaAxisChecked[jid] = false;
                 continue; // standard controllers are already handled by FromGlfw
             }
 
@@ -206,7 +209,6 @@ namespace
                 // Only accept axes which were neutral at initial detection:
                 // trigger-like axes resting at -1 must not hold a direction
                 // forever or block the button binding capture screen.
-                static bool gpaAxisChecked[GLFW_JOYSTICK_LAST + 1] = {};
                 static bool gpaAxisCentered[GLFW_JOYSTICK_LAST + 1] = {};
                 if (!gpaAxisChecked[jid])
                 {
@@ -226,17 +228,35 @@ namespace
                 axis(0, EmuButton_LeftStickLeft, EmuButton_LeftStickRight);
                 axis(1, EmuButton_LeftStickUp, EmuButton_LeftStickDown);
             }
-            if (!isBlissBox && !rightAxesChecked[jid])
+            if (!isBlissBox && axes)
             {
-                rightAxesChecked[jid] = true;
-                hasCenteredRightAxes[jid] = axes && axisCount >= 4 &&
-                    axes[2] > -0.3f && axes[2] < 0.3f &&
-                    axes[3] > -0.3f && axes[3] < 0.3f;
-            }
-            if (!isBlissBox && hasCenteredRightAxes[jid])
-            {
-                axis(2, EmuButton_RightStickLeft, EmuButton_RightStickRight);
-                axis(3, EmuButton_RightStickUp, EmuButton_RightStickDown);
+                auto &layout = layouts[jid];
+                if (layout.count != axisCount)
+                {
+                    layout = {};
+                    layout.count = axisCount;
+                    int trigger = 0;
+                    for (int i = 2; i < axisCount && i < 8; ++i)
+                    {
+                        if (axes[i] < -0.8f && trigger < 2)
+                            layout.triggers[trigger++] = i;
+                        else if (layout.right < 0 && i + 1 < axisCount &&
+                                 axes[i] > -0.3f && axes[i] < 0.3f &&
+                                 axes[i+1] > -0.3f && axes[i+1] < 0.3f)
+                        {
+                            layout.right = i;
+                            ++i;
+                        }
+                    }
+                }
+                if (layout.right >= 0)
+                {
+                    axis(layout.right, EmuButton_RightStickLeft, EmuButton_RightStickRight);
+                    axis(layout.right + 1, EmuButton_RightStickUp, EmuButton_RightStickDown);
+                }
+                for (int t = 0; t < 2; ++t)
+                    if (layout.triggers[t] >= 0 && axes[layout.triggers[t]] > 0.0f)
+                        out.bits |= ButtonMapping[t ? EmuButton_R2 : EmuButton_L2];
             }
         }
         SetGpaAdapterActive(gpaDetected);
@@ -296,6 +316,8 @@ namespace
                 if (pad.wButtons & mask)
                     out.bits |= ButtonMapping[emuButton];
             };
+            button(XINPUT_GAMEPAD_LEFT_THUMB, EmuButton_LThumb);
+            button(XINPUT_GAMEPAD_RIGHT_THUMB, EmuButton_RThumb);
             button(XINPUT_GAMEPAD_A, EmuButton_A);
             button(XINPUT_GAMEPAD_B, EmuButton_B);
             button(XINPUT_GAMEPAD_X, EmuButton_X);
@@ -343,6 +365,16 @@ void SetVirtualBoyControllerMode(bool enabled)
 DesktopGamepad PollDesktopGamepads()
 {
     DesktopGamepad out;
+    // Optional local layout overrides. Read once after GLFW initialization.
+    static const bool mappingsLoaded = [] {
+        std::ifstream file("gamecontrollerdb.txt", std::ios::binary | std::ios::ate);
+        const std::streamoff size = file.tellg();
+        if (size <= 0 || size > 4194304) return false;
+        std::string data(static_cast<size_t>(size), '\0');
+        return file.seekg(0) && file.read(data.data(), static_cast<std::streamsize>(data.size())) &&
+               glfwUpdateGamepadMappings(data.c_str()) == GLFW_TRUE;
+    }();
+    (void)mappingsLoaded;
     FromGlfw(out);
     FromUnmappedGlfw(out);
 #ifdef _WIN32

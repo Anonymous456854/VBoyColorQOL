@@ -122,7 +122,10 @@ public:
     void SubmitRawCaptureInput(const ButtonMapper::MappedButton &button)
     {
         if (RawCaptureHook)
-            RawCaptureHook(button);
+        {
+            const auto callback = RawCaptureHook;
+            callback(button);
+        }
     }
 
     void Init();

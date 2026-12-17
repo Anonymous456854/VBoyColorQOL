@@ -1,5 +1,10 @@
 # VBoyColorQOL changelog
 
+## devbuild9 (development branch)
+
+- Add a live gamepad tester below Controller presets, stick clicks and configurable Edit. Preserve Edit in settings and custom presets.
+- Improve binding capture, raw axis handling and support optional local GLFW mappings.
+
 ## devbuild8 (development branch)
 
 - Export all custom desktop and VR presets together. Pick a .txt file in Controller Presets with a controller or pointer. Import adds new names in one save and reports the result in a popup.

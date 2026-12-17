@@ -117,7 +117,7 @@ struct AppSettings
     // defaults in place) on a mismatch rather than attempting migration,
     // except from version 11, whose layout is an exact prefix of this one
     // (12 only appended selectedShadePalette) - see Settings.cpp.
-    static constexpr int kVersion = 35;
+    static constexpr int kVersion = 36;
 
     // Move Screen / Follow Head. Only OpenXrApp's quad-layer pose consumes
     // these - meaningless on the flat pc2d debug build.
@@ -258,9 +258,11 @@ struct AppSettings
     int32_t libraryHomebrewLast = 0;
 
     // Version 35: standard gamepad menu shortcuts, separate from gameplay.
-    ButtonMapper::MappedButtons menuXY[2] = {
+    ButtonMapper::MappedButtons menuXY[3] = {
         {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_X}, {}}},
-        {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_Y}, {}}}
+        {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_Y}, {}}},
+        // v36 appends Edit after the two v35 shortcuts.
+        {{{true, ButtonMapper::DeviceGamepad, ButtonMapper::EmuButton_LThumb}, {}}}
     };
 
     // Windows apps initialize both profiles once, then swap only on a mode

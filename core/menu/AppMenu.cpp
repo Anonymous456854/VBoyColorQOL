@@ -351,7 +351,7 @@ void AppMenu::InitPages(UiRenderer &ui)
 {
     MenuPage *pages[] = {&m_libraryPage,      &m_recentPage, &m_saveStatesPage, &m_settingsPage, &m_emulatorButtonMapPage,
                          &m_moveScreenPage,   &m_folderPage,     &m_gameControlsPage, &m_achievementsPage,
-                         &m_textInputPage,    &m_hotkeysPage,    &m_controllerPresetsPage, &m_supportPage};
+                         &m_textInputPage,    &m_hotkeysPage,    &m_controllerPresetsPage, &m_inputTester, &m_supportPage};
     for (MenuPage *page : pages)
     {
         page->Navigate = [this](MenuPage *target, int dir) { StartTransition(target, dir); };
@@ -369,6 +369,9 @@ void AppMenu::InitPages(UiRenderer &ui)
     m_achievementsPage.sidebarItem = SidebarAchievements;
     m_textInputPage.sidebarItem = SidebarAchievements;
     m_hotkeysPage.sidebarItem = SidebarSettings;
+    m_inputTester.sidebarItem = SidebarSettings;
+    m_inputTester.back = &m_settingsPage;
+    m_settingsPage.inputTester = &m_inputTester;
     m_controllerPresetsPage.sidebarItem = SidebarSettings;
     m_supportPage.sidebarItem = SidebarSettings; // reached through Settings > Support
 
@@ -916,7 +919,7 @@ void AppMenu::Update(uint32_t buttonStates[3], uint32_t lastButtonStates[3], flo
     uint32_t previousMenuStates[3] = {lastButtonStates[0], lastButtonStates[1], lastButtonStates[2]};
     if (m_resources.settings && !m_resources.settings->virtualBoyControllerMode &&
         m_resources.buttonMappingProfile != ButtonMappingProfile::Phone &&
-        !(m_currentPage && m_currentPage->Capturing()))
+        m_currentPage != &m_inputTester && !(m_currentPage && m_currentPage->Capturing()))
     {
         menuStates[0] = ButtonMapper::MapMenuXY(menuStates[0], m_resources.settings->menuXY);
         previousMenuStates[0] = ButtonMapper::MapMenuXY(previousMenuStates[0], m_resources.settings->menuXY);

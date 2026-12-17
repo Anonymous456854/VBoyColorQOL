@@ -93,12 +93,12 @@ namespace
         using namespace ButtonMapper;
         uint32_t buttonStates[3] = {0, 0, 0};
         PollDesktopButtonState(window, buttonStates);
-        // (the left stick moves like the D-pad, the triggers press like the bumpers)
-        buttonStates[DeviceGamepad] = GamepadCompanionBits(buttonStates[DeviceGamepad]);
+        const auto &mapping = appMenu.Controls().Buttons(settings);
+        // A dedicated binding takes precedence over automatic companions.
+        buttonStates[DeviceGamepad] = GamepadCompanionBits(buttonStates[DeviceGamepad], mapping);
         appMenu.ApplyGameplayInputSuppression(buttonStates);
         if (blockMenuChord)
             buttonStates[DeviceGamepad] &= ~(ButtonMapping[EmuButton_Back] | ButtonMapping[EmuButton_Enter]);
-        const auto &mapping = appMenu.Controls().Buttons(settings);
         uint32_t result = TranslateToVBBitmask(buttonStates, mapping);
         // The menu's select/back keys (see PollDesktopButtonState) still read
         // as pressed on the frame the menu closes - drop them until release,
@@ -125,7 +125,7 @@ namespace
     {
         using namespace ButtonMapper;
         uint32_t buttonStates[3] = {0, 0, 0};
-        buttonStates[DeviceGamepad] = GamepadCompanionBits(PollDesktopGamepads().bits);
+        buttonStates[DeviceGamepad] = GamepadCompanionBits(PollDesktopGamepads().bits, appMenu.Controls().Buttons(settings));
         if (blockMenuChord)
             buttonStates[DeviceGamepad] &= ~(ButtonMapping[EmuButton_Back] | ButtonMapping[EmuButton_Enter]);
         const MappedButtons &menu = MenuBindings(appMenu.Controls().Buttons(settings), settings.vbButtons);

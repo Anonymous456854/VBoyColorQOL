@@ -179,22 +179,41 @@ std::vector<MenuHint> LibraryPage::Hints() const
             hints.push_back({vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"});
         return hints;
     }
+    const auto editKey = [&]() -> std::string {
+        if (vbMode) return "SEL";
+        using namespace ButtonMapper;
+        for (const auto &b : m_settings->menuXY[2].Buttons)
+        {
+            if (!b.IsSet || !IsMenuShortcutButton(b.ButtonIndex)) continue;
+            switch (b.ButtonIndex)
+            {
+            case EmuButton_LThumb: return "L3";
+            case EmuButton_RThumb: return "R3";
+            case EmuButton_LShoulder: return "LB";
+            case EmuButton_RShoulder: return "RB";
+            case EmuButton_L2: return "LT";
+            case EmuButton_R2: return "RT";
+            default: return MapButtonStr[b.ButtonIndex];
+            }
+        }
+        return "-";
+    };
     if (m_recentView)
         return {{UiIconId::ButtonA, "Play"},
                 {UiIconId::ButtonB, back},
                 {vbMode ? UiIconId::MapTriggerRight : UiIconId::ButtonY, m_grid->IsListView() ? "Card view" : "List view"},
-                {UiIconId::MapSelect, "Edit", vbMode ? "SEL" : "L3"}};
+                {UiIconId::MapSelect, "Edit", editKey()}};
 
     if (m_grid->IsOverview())
         return {{UiIconId::ButtonA, "Play"}, {UiIconId::ButtonB, back},
                 {vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"},
-                {UiIconId::MapSelect, "Edit", vbMode ? "SEL" : "L3"}};
+                {UiIconId::MapSelect, "Edit", editKey()}};
     const char *viewAction = m_grid->IsListView() ? "Card view" : "List view";
     return {{UiIconId::ButtonA, "Play"},
             {UiIconId::ButtonB, back},
             {vbMode ? UiIconId::MapTriggerRight : UiIconId::ButtonY, viewAction},
             {vbMode ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Sort"},
-            {UiIconId::MapSelect, "Edit", vbMode ? "SEL" : "L3"}};
+            {UiIconId::MapSelect, "Edit", editKey()}};
 }
 
 void LibraryPage::InvalidateGridLabels()
