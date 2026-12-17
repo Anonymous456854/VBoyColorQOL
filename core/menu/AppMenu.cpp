@@ -351,7 +351,7 @@ void AppMenu::InitPages(UiRenderer &ui)
 {
     MenuPage *pages[] = {&m_libraryPage,      &m_recentPage, &m_saveStatesPage, &m_settingsPage, &m_emulatorButtonMapPage,
                          &m_moveScreenPage,   &m_folderPage,     &m_gameControlsPage, &m_achievementsPage,
-                         &m_textInputPage,    &m_hotkeysPage,    &m_controllerPresetsPage, &m_inputTester, &m_supportPage};
+                         &m_textInputPage,    &m_hotkeysPage,    &m_controllerPresetsPage, &m_inputTester, &m_inputSource, &m_supportPage};
     for (MenuPage *page : pages)
     {
         page->Navigate = [this](MenuPage *target, int dir) { StartTransition(target, dir); };
@@ -369,6 +369,9 @@ void AppMenu::InitPages(UiRenderer &ui)
     m_achievementsPage.sidebarItem = SidebarAchievements;
     m_textInputPage.sidebarItem = SidebarAchievements;
     m_hotkeysPage.sidebarItem = SidebarSettings;
+    m_inputSource.sidebarItem = SidebarSettings;
+    m_inputSource.back = &m_settingsPage;
+    m_settingsPage.inputSource = &m_inputSource;
     m_inputTester.sidebarItem = SidebarSettings;
     m_inputTester.back = &m_settingsPage;
     m_settingsPage.inputTester = &m_inputTester;

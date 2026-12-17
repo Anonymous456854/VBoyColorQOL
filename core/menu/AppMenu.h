@@ -17,6 +17,7 @@
 #include "menu/pages/HotkeysPage.h"
 #include "menu/pages/ControllerPresetsPage.h"
 #include "menu/pages/InputTesterPage.h"
+#include "menu/pages/InputSourcePage.h"
 #include "menu/pages/SupportPage.h"
 #include "input/Hotkeys.h"
 #include "achievements/Achievements.h"
@@ -134,6 +135,11 @@ public:
     // callers doing the render-gating (RenderMenuLayer/pc2d's Main.cpp)
     // should check IsVisible(), not IsOpen(), or the close animation never
     // gets a frame to actually show.
+    int GamepadSourceForPolling(int saved) const
+    {
+        return m_open && !m_sidebarFocus && m_currentPage == &m_inputSource &&
+               !m_nextPage && m_inputSource.Preview() >= 0 ? m_inputSource.Preview() : saved;
+    }
     bool IsOpen() const { return m_open; }
     void ApplyGameplayInputSuppression(uint32_t buttonStates[3]) const;
     // For platforms that read raw keys instead of the bitmask (pc2d's
@@ -260,6 +266,7 @@ private:
     HotkeysPage m_hotkeysPage;
     ControllerPresetsPage m_controllerPresetsPage;
     InputTesterPage m_inputTester;
+    InputSourcePage m_inputSource;
     SupportPage m_supportPage;
     GameControls m_gameControls;
 

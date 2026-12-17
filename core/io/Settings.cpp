@@ -69,6 +69,8 @@ namespace
             return offsetof(AppSettings, clockSize);
         case 33:
             return offsetof(AppSettings, libraryHomebrewLast);
+        case 36:
+            return offsetof(AppSettings, gamepadSource);
         case 35:
             return offsetof(AppSettings, menuXY) + 2 * sizeof(ButtonMapper::MappedButtons);
         case 34:
@@ -85,6 +87,8 @@ namespace
             return false; // stale layout - leave self untouched, defaults stand
 
         self = loaded;
+        if (self.gamepadSource < ButtonMapper::SourceAuto || self.gamepadSource > ButtonMapper::SourceRaw)
+            self.gamepadSource = ButtonMapper::SourceAuto;
         return true;
     }
 } // namespace

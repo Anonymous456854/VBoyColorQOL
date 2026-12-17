@@ -6,6 +6,21 @@
 
 namespace ButtonMapper {
 
+    enum GamepadSource : int { SourceAuto, SourceXInput, SourceMapped, SourceRaw, SourceGpa, SourceNone };
+    inline GamepadSource activeSource = SourceNone;
+    inline const char *SourceName(int source)
+    {
+        switch (source)
+        {
+        case SourceXInput: return "XInput";
+        case SourceMapped: return "GLFW Gamepad";
+        case SourceRaw: return "Raw joystick";
+        case SourceGpa: return "Virtual Boy GPA";
+        case SourceNone: return "No gamepad";
+        default: return "Automatic";
+        }
+    }
+
     struct MappedButton {
         bool IsSet = false;
         // Gamepad = 0; LTouch = 1; RTouch = 2

@@ -681,6 +681,7 @@ int main(int argc, char **argv)
             glfwPollEvents();
             // The Settings toggle may have changed during the prior frame.
             SetVirtualBoyControllerMode(settings.virtualBoyControllerMode);
+            SetGamepadSource(appMenu.GamepadSourceForPolling(settings.gamepadSource));
 
             // Minimized (0x0 framebuffer) - a zero-extent swapchain is
             // invalid, so just wait for the window to become usable again

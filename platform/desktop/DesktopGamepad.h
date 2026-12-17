@@ -16,5 +16,7 @@ struct DesktopGamepad
 // This does not change any physical button mapping saved in settings.
 void SetVirtualBoyControllerMode(bool enabled);
 
-// Every connected pad, all at once (their buttons together). Once a frame.
+void SetGamepadSource(int source);
+
+// Merge pads only within the selected input source.
 DesktopGamepad PollDesktopGamepads();

@@ -19,7 +19,7 @@ public:
     void ResetSelection() override {}
     void OnShow() override { bits = 0; backTime = 0; }
     std::string Title() const override { return "Input tester"; }
-    std::string Subtitle() const override { return "Gamepad input"; }
+    std::string Subtitle() const override { return ButtonMapper::SourceName(ButtonMapper::activeSource); }
     std::vector<MenuHint> Hints() const override { return {{UiIconId::ButtonB, "Hold to return"}}; }
 
     void Update(uint32_t *state, uint32_t *last, float dt) override

@@ -1,14 +1,4 @@
-// Gamepads on PC (DesktopGamepad.h), from two places at once:
-//
-// - GLFW's joystick API: every connected pad GLFW knows the layout of (Xbox
-//   pads, DualShock/DualSense, Switch Pro, 8BitDo...), on any slot - not only
-//   the first one, which a PC VR setup or a wheel/stick often takes.
-// - On Windows also XInput itself, read directly: GLFW notices a pad plugged
-//   in after the app started only when Windows announces a new HID device,
-//   and Xbox pads (USB or the wireless adapter) often aren't HID devices - so
-//   they went unseen until the app restarted. XInput sees them at once.
-//
-// A pad both report counts once (its buttons are OR'd together).
+// One gamepad source at a time for desktop and PC VR.
 #include "desktop/DesktopGamepad.h"
 #include "input/ButtonMapping.h"
 
@@ -39,6 +29,7 @@ namespace
     using namespace ButtonMapper;
     constexpr float kDeadzone = 0.5f;
     bool g_virtualBoyControllerMode = true;
+    int g_source = SourceAuto;
 
     bool IsGpaControllerName(const char *rawName)
     {
@@ -55,8 +46,9 @@ namespace
     }
 
 
-    void FromGlfw(DesktopGamepad &out)
+    bool FromGlfw(DesktopGamepad &out)
     {
+        bool connected = false;
         for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST; ++jid)
         {
             // GPA adapters must use their physical Virtual Boy raw layout,
@@ -65,6 +57,7 @@ namespace
             if ((g_virtualBoyControllerMode && IsGpaControllerName(glfwGetJoystickName(jid))) ||
                 !glfwJoystickIsGamepad(jid) || !glfwGetGamepadState(jid, &pad))
                 continue;
+            connected = true;
             auto button = [&](int glfwButton, int emuButton)
             {
                 if (pad.buttons[glfwButton] == GLFW_PRESS)
@@ -104,16 +97,12 @@ namespace
                 (pad.buttons[GLFW_GAMEPAD_BUTTON_BACK] == GLFW_PRESS && pad.buttons[GLFW_GAMEPAD_BUTTON_START] == GLFW_PRESS))
                 out.menu = true;
         }
+        return connected;
     }
 
-
-    // Generic DirectInput / USB controllers may appear as GLFW joysticks
-    // without a standard gamepad mapping. The normal glfwGetGamepadState path
-    // above ignores them; read their raw buttons, hats and axes instead.
-    // Raw button numbering is device-specific, so this is a usable default,
-    // not a substitute for a per-device GLFW mapping.
-    void FromUnmappedGlfw(DesktopGamepad &out)
+    bool FromRaw(DesktopGamepad &out, bool gpaOnly)
     {
+        bool connected = false;
         constexpr int rawButtonToEmu[] = {
             EmuButton_A, EmuButton_B, EmuButton_X, EmuButton_Y,
             EmuButton_LShoulder, EmuButton_RShoulder,
@@ -141,22 +130,22 @@ namespace
         struct Layout { int count = -1, right = -1, triggers[2] = {-1,-1}; };
         static Layout layouts[GLFW_JOYSTICK_LAST + 1];
         static bool gpaAxisChecked[GLFW_JOYSTICK_LAST + 1] = {};
-        bool gpaDetected = false;
+
 
         for (int jid = GLFW_JOYSTICK_1; jid <= GLFW_JOYSTICK_LAST; ++jid)
         {
-            const bool isBlissBox = IsGpaControllerName(glfwGetJoystickName(jid));
-            if (!glfwJoystickPresent(jid) || (isBlissBox && !g_virtualBoyControllerMode) ||
-                (!isBlissBox && glfwJoystickIsGamepad(jid)))
+            const bool present = glfwJoystickPresent(jid);
+            const bool isBlissBox = present && IsGpaControllerName(glfwGetJoystickName(jid));
+            if (!present || isBlissBox != gpaOnly)
             {
-                layouts[jid] = {};
-                gpaAxisChecked[jid] = false;
-                continue; // standard controllers are already handled by FromGlfw
+                if (!present)
+                {
+                    layouts[jid] = {};
+                    gpaAxisChecked[jid] = false;
+                }
+                continue;
             }
-
-            if (isBlissBox)
-                gpaDetected = true;
-
+            connected = true;
             int buttonCount = 0;
             const unsigned char *buttons = glfwGetJoystickButtons(jid, &buttonCount);
             if (buttons)
@@ -259,7 +248,7 @@ namespace
                         out.bits |= ButtonMapping[t ? EmuButton_R2 : EmuButton_L2];
             }
         }
-        SetGpaAdapterActive(gpaDetected);
+        return connected;
     }
 
 #ifdef _WIN32
@@ -288,11 +277,12 @@ namespace
         return getState;
     }
 
-    void FromXInput(DesktopGamepad &out)
+    bool FromXInput(DesktopGamepad &out)
     {
         GetStateFn getState = LoadXInput();
         if (!getState)
-            return;
+            return false;
+        bool found = false;
         // Asking an empty slot is slow (it looks for the pad each time): those
         // are asked again only once a second.
         using Clock = std::chrono::steady_clock;
@@ -310,6 +300,7 @@ namespace
                 nextLook[slot] = now + std::chrono::seconds(1);
                 continue;
             }
+            found = true;
             const XINPUT_GAMEPAD &pad = state.Gamepad;
             auto button = [&](WORD mask, int emuButton)
             {
@@ -351,6 +342,7 @@ namespace
                 ((pad.wButtons & XINPUT_GAMEPAD_BACK) && (pad.wButtons & XINPUT_GAMEPAD_START)))
                 out.menu = true;
         }
+        return found;
     }
 #endif
 } // namespace
@@ -360,6 +352,12 @@ void SetVirtualBoyControllerMode(bool enabled)
     g_virtualBoyControllerMode = enabled;
     if (!enabled)
         ButtonMapper::SetGpaAdapterActive(false);
+}
+
+void SetGamepadSource(int source)
+{
+    g_source = source >= ButtonMapper::SourceAuto && source <= ButtonMapper::SourceRaw
+        ? source : ButtonMapper::SourceAuto;
 }
 
 DesktopGamepad PollDesktopGamepads()
@@ -375,10 +373,22 @@ DesktopGamepad PollDesktopGamepads()
                glfwUpdateGamepadMappings(data.c_str()) == GLFW_TRUE;
     }();
     (void)mappingsLoaded;
-    FromGlfw(out);
-    FromUnmappedGlfw(out);
+    using namespace ButtonMapper;
+    // Choose by connection, including idle pads. Falling through on zero
+    // buttons would reintroduce phantom presses from a second source.
+    const bool gpa = g_virtualBoyControllerMode && FromRaw(out, true);
+    SetGpaAdapterActive(gpa);
+    if (gpa)
+        activeSource = SourceGpa;
 #ifdef _WIN32
-    FromXInput(out);
+    else if ((g_source == SourceAuto || g_source == SourceXInput) && FromXInput(out))
+        activeSource = SourceXInput;
 #endif
+    else if ((g_source == SourceAuto || g_source == SourceMapped) && FromGlfw(out))
+        activeSource = SourceMapped;
+    else if ((g_source == SourceAuto || g_source == SourceRaw) && FromRaw(out, false))
+        activeSource = SourceRaw;
+    else
+        activeSource = SourceNone;
     return out;
 }

@@ -1,5 +1,9 @@
 # VBoyColorQOL changelog
 
+## devbuild10 (development branch)
+
+- Select one gamepad input source with a timed preview. Show the active source in the input tester. Settings v37 preserves existing mappings.
+
 ## devbuild9 (development branch)
 
 - Add a live gamepad tester below Controller presets, stick clicks and configurable Edit. Preserve Edit in settings and custom presets.

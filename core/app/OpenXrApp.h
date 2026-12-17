@@ -64,6 +64,7 @@ public:
     void SetGamepadMenuButtonPressed(bool pressed) { m_gamepadMenuButtonPressed = pressed; }
 
     // The PC VR GLFW gamepad poller reads this before polling input.
+    int GamepadSourceForPolling() const { return m_appMenu.GamepadSourceForPolling(m_settings.gamepadSource); }
     bool VirtualBoyControllerModeEnabled() const { return m_settings.virtualBoyControllerMode; }
 
 private:

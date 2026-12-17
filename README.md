@@ -9,17 +9,23 @@ This is the first public beta of VBoyColorQOL, version `v1.0.0-beta.12.5`. It is
 
 ## Development build 7 (dev branch)
 
-The devbuild9 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
+The devbuild10 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
 
 In Settings > Library, **Homebrew games at end of library** (off by default) places Homebrew after other visible games for A–Z, US/JP and score sorts. The category filters show only their category; Homebrew itself and chronological Recents remain unaffected. This preference is stored separately in the desktop/VR settings (introduced in v34; older settings migrate automatically; back up before downgrading).
 
 The grid button immediately right of Search toggles **Compact view**, a six-column, four-row card layout. It is also available at the bottom of the L/X sort picker (Compact view: On/Off). Normal view switching is disabled while Compact view is active; turning it off restores the previous Card/List preference. Compact view is session-local; Recents retains its usual layout. Compact badges use Off / Unr / HB for categories. Full labels remain in regular views and Game details. Card and Compact views center titles and metadata groups independently; List view retains its existing alignment, with a tinted selected row and a slim amber indicator.
 
+### Input source
+
+Settings > Controls > Input source lets you try a source for 12 seconds. Select it again to save, or press B to cancel. Automatic prefers connected XInput devices, then recognized GLFW gamepads, then raw joysticks. Each manual choice uses only that input path. Multiple pads on the same path still combine. In VB mode a connected GPA takes priority. Keyboard and VR hand controls remain independent. The source page and input tester show the active path.
+
+Settings v37 defaults to Automatic on upgrade. Desktop and VR save their choices separately. Back up settings before downgrading.
+
 ### Input tester
 
-Settings > Controls > Input tester highlights gamepad inputs before remapping. Hold B to return or select the footer. The tester combines gamepads and shows digital thresholds. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
+Settings > Controls > Input tester highlights gamepad inputs before remapping. Hold B to return or select the footer. The tester combines gamepads on the active input path and shows digital thresholds. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
 
-Back up settings and controller presets before upgrading. Settings v36 and preset format 3 include Edit. Older presets default to L3. Older builds may reject updated files.
+Back up settings and controller presets before upgrading. Settings v37 and preset format 3 include Edit. Older presets default to L3. Older builds may reject updated files.
 
 ### Controller presets
 
