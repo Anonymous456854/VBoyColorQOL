@@ -38,7 +38,12 @@ private:
     };
     static constexpr size_t kMaxPresets = 48;
     std::string CollectionFile() const;
-    std::string TransferFile(bool importing) const;
+    void PickImport();
+    void CycleFile(int delta);
+    void Notice(const std::string &title, const std::string &detail);
+    std::vector<std::string> m_files;
+    size_t m_fileIndex = 0;
+    std::string m_notice, m_detail;
     std::string Serialize(const std::vector<Preset> &items) const;
     bool Parse(const std::string &text, std::vector<Preset> &items) const;
     bool Commit(const std::vector<Preset> &items);
@@ -52,7 +57,7 @@ private:
     void UpdateSelected();
     void DeleteSelected();
     void Import(bool clipboard);
-    void Export(bool clipboard);
+    void Export(bool clipboard, bool all = false);
     void Status(const std::string &text, bool success = false);
     void FinishControllerWarning(bool yes);
     void LoadCollection();

@@ -1,5 +1,10 @@
 # VBoyColorQOL changelog
 
+## devbuild8 (development branch)
+
+- Export all custom desktop and VR presets together. Pick a .txt file in Controller Presets with a controller or pointer. Import adds new names in one save and reports the result in a popup.
+- Retain single-preset transfers, settings v35 and the existing app version.
+
 ## devbuild7 (development branch, not a published release)
 
 - Shared controller preset collection and import/export in roms/Controller Presets, with legacy migration and compatible cross-app mapping application.

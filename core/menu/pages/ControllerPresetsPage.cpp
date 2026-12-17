@@ -68,10 +68,6 @@ std::string ControllerPresetsPage::CollectionFile() const
 {
     return "Controller Presets/controller-presets.txt";
 }
-std::string ControllerPresetsPage::TransferFile(bool importing) const
-{
-    return importing ? "Controller Presets/controller-preset-import.txt" : "Controller Presets/controller-preset-export.txt";
-}
 std::string ControllerPresetsPage::Serialize(const std::vector<Preset> &items) const
 {
     std::ostringstream out;
@@ -194,8 +190,9 @@ void ControllerPresetsPage::Init(UiRenderer &ui, const UiMenuResources &resource
     m_rename = m_list->AddEntry("Rename selected", [this](MenuItem *) { EditName(true); });
     m_delete = m_list->AddEntry("Delete selected", [this](MenuItem *) { DeleteSelected(); });
     m_list->AddHeader("Import / export");
-    m_list->AddEntry("Import preset file", [this](MenuItem *) { Import(false); });
-    m_export = m_list->AddEntry("Export preset file", [this](MenuItem *) { Export(false); });
+    m_list->AddEntry("Import presets...", [this](MenuItem *) { PickImport(); });
+    m_list->AddEntry("Export all custom presets", [this](MenuItem *) { Export(false, true); });
+    m_export = m_list->AddEntry("Export selected preset", [this](MenuItem *) { Export(false); });
     auto paste = m_list->AddEntry("Paste preset", [this](MenuItem *) { Import(true); });
     m_copy = m_list->AddEntry("Copy preset", [this](MenuItem *) { Export(true); });
     paste->Visible = m_platform && m_platform->HasClipboard();
@@ -375,35 +372,88 @@ void ControllerPresetsPage::DeleteSelected()
     m_deleteConfirm = false;
     Refresh();
 }
+void ControllerPresetsPage::Notice(const std::string &title, const std::string &detail)
+{
+    m_notice = title;
+    m_detail = detail;
+    Status(title);
+}
+
+void ControllerPresetsPage::PickImport()
+{
+    m_deleteConfirm = false;
+    Refresh();
+    m_files.clear();
+    for (const auto &name : m_platform->ListRomsSubfolder("Controller Presets"))
+    {
+        const auto key = Fold(name);
+        if (key.size() > 4 && key.substr(key.size() - 4) == ".txt" &&
+            key != "controller-presets.txt" && name.find_first_of("/\\:") == std::string::npos)
+            m_files.push_back(name);
+    }
+    if (m_files.empty())
+    {
+        Notice("No preset files found", "Put a .txt export in the Controller Presets folder.");
+        return;
+    }
+    m_fileIndex = 0;
+    CycleFile(0);
+}
+
+void ControllerPresetsPage::CycleFile(int delta)
+{
+    m_fileIndex = (m_fileIndex + m_files.size() + delta) % m_files.size();
+    m_detail = "File " + std::to_string(m_fileIndex + 1) + " of " + std::to_string(m_files.size());
+}
+
 void ControllerPresetsPage::Import(bool clipboard)
 {
     m_deleteConfirm = false;
-    if (m_readFailed || m_presets.size() >= kMaxPresets) { Status("Cannot import - preset storage unavailable or full"); return; }
+    Refresh();
     std::string text;
     if (clipboard) text = m_platform->GetClipboardText();
     else
     {
-        const auto bytes = m_platform->ReadRomsFile(TransferFile(true), false);
+        const auto bytes = m_platform->ReadLimitedRomsFile("Controller Presets/" + m_files[m_fileIndex], kMaxBytes);
+        m_files.clear();
         text.assign(bytes.begin(), bytes.end());
     }
     std::vector<Preset> imported;
-    if (!Parse(text, imported) || imported.size() != 1) { Status("Invalid or missing preset"); return; }
-    if (!NameAvailable(imported[0].name)) { Status("A preset with this name already exists"); return; }
+    if (!Parse(text, imported) || imported.empty() || (clipboard && imported.size() != 1))
+    {
+        Notice("Import failed", "Invalid, empty or unreadable preset data.");
+        return;
+    }
     auto items = m_presets;
-    items.push_back(imported[0]);
-    if (Commit(items)) { m_selected = int(items.size()) + 1; Status("Preset imported - choose Apply"); }
+    for (const auto &p : imported)
+        if (NameAvailable(p.name)) items.push_back(p);
+    const size_t added = items.size() - m_presets.size();
+    if (!added) { Notice("Nothing imported", "All preset names already exist."); return; }
+    if (items.size() > kMaxPresets) { Notice("Import failed", "48 preset limit exceeded. Nothing added."); return; }
+    if (!Commit(items))
+    {
+        m_notice = "Import failed";
+        m_detail = "Check preset storage and reload the collection.";
+        return;
+    }
+    m_selected = int(items.size() - added) + 2;
+    Notice("Import successful", "Added " + std::to_string(added) + "   Skipped " +
+           std::to_string(imported.size() - added) + "   No presets applied");
     Refresh();
 }
-void ControllerPresetsPage::Export(bool clipboard)
+
+void ControllerPresetsPage::Export(bool clipboard, bool all)
 {
     m_deleteConfirm = false;
-    if (!CustomSelected()) return;
-    const auto text = Serialize({m_presets[m_selected - 2]});
-    if (clipboard) { m_platform->SetClipboardText(text, false); Status("Preset copied"); }
-    else if (m_platform->WriteRomsFile(TransferFile(false), false, text.data(), text.size()))
-        Status("Exported: " + TransferFile(false));
-    else Status("Could not export preset");
     Refresh();
+    if (m_presets.empty()) { Notice("Nothing to export", "Save a custom preset first."); return; }
+    if (!all && !CustomSelected()) return;
+    const auto text = all ? Serialize(m_presets) : Serialize({m_presets[m_selected - 2]});
+    if (clipboard) { m_platform->SetClipboardText(text, false); Status("Preset copied"); return; }
+    const std::string name = all ? "controller-presets-export.txt" : "controller-preset-export.txt";
+    if (m_platform->WriteRomsFile("Controller Presets/" + name, false, text.data(), text.size()))
+        Notice("Export successful", "Controller Presets/" + name);
+    else Notice("Export failed", "Could not write the preset file.");
 }
 
 void ControllerPresetsPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float deltaSeconds)
@@ -413,13 +463,28 @@ void ControllerPresetsPage::Update(uint32_t *buttonState, uint32_t *lastButtonSt
         m_warningPointerConsumed = false;
         return;
     }
-    if (m_controllerWarning)
+    if (m_controllerWarning || !m_notice.empty() || !m_files.empty())
     {
         using namespace ButtonMapper;
         auto fresh = [&](int device, int button) {
             return (buttonState[device] & ButtonMapping[button]) && !(lastButtonState[device] & ButtonMapping[button]);
         };
         auto any = [&](int button) { return fresh(DeviceGamepad, button) || fresh(DeviceLeftTouch, button) || fresh(DeviceRightTouch, button); };
+        if (!m_notice.empty() || !m_files.empty())
+        {
+            if (any(EmuButton_B)) DismissOverlay();
+            else if (any(EmuButton_A))
+            {
+                if (m_files.empty()) DismissOverlay();
+                else Import(false);
+            }
+            else if (!m_files.empty())
+            {
+                if (any(EmuButton_Left) || fresh(DeviceGamepad, EmuButton_LeftStickLeft)) CycleFile(-1);
+                else if (any(EmuButton_Right) || fresh(DeviceGamepad, EmuButton_LeftStickRight)) CycleFile(1);
+            }
+            return;
+        }
         if (any(EmuButton_B)) FinishControllerWarning(false);
         else if (any(EmuButton_A)) FinishControllerWarning(m_warningYes);
         else if (any(EmuButton_Left) || fresh(DeviceGamepad, EmuButton_LeftStickLeft)) m_warningYes = false;
@@ -432,6 +497,12 @@ void ControllerPresetsPage::Update(uint32_t *buttonState, uint32_t *lastButtonSt
 
 bool ControllerPresetsPage::DismissOverlay()
 {
+    if (!m_notice.empty() || !m_files.empty())
+    {
+        m_notice.clear();
+        m_files.clear();
+        return true;
+    }
     if (!m_controllerWarning) return false;
     FinishControllerWarning(false);
     return true;
@@ -445,15 +516,38 @@ void ControllerPresetsPage::SetFocused(bool focused)
 
 std::vector<MenuHint> ControllerPresetsPage::Hints() const
 {
+    if (!m_notice.empty()) return {{UiIconId::ButtonA, "OK"}};
+    if (!m_files.empty()) return {{UiIconId::ButtonA, "Import"}, {UiIconId::ButtonB, "Cancel"}};
     return m_controllerWarning ? std::vector<MenuHint>{{UiIconId::ButtonA, "Select"}, {UiIconId::ButtonB, "Cancel"}} : MenuPage::Hints();
 }
 
 void ControllerPresetsPage::HandlePointer(const MenuPointer &pointer)
 {
+    if (!m_notice.empty() || !m_files.empty())
+    {
+        if (!pointer.clicked) return;
+        m_warningPointerConsumed = true;
+        const float cx = kWarningX + kWarningW/2;
+        if (!m_files.empty() && pointer.y >= kWarningY+55 && pointer.y < kWarningY+72)
+        {
+            if (pointer.x >= kWarningNoX && pointer.x < kWarningNoX+kWarningButtonW) CycleFile(-1);
+            if (pointer.x >= kWarningYesX && pointer.x < kWarningYesX+kWarningButtonW) CycleFile(1);
+        }
+        if (pointer.y >= kWarningButtonY && pointer.y < kWarningButtonY+17)
+        {
+            if (m_files.empty())
+            {
+                if (pointer.x >= cx-39 && pointer.x < cx+39) DismissOverlay();
+            }
+            else if (pointer.x >= kWarningNoX && pointer.x < kWarningNoX+kWarningButtonW) DismissOverlay();
+            else if (pointer.x >= kWarningYesX && pointer.x < kWarningYesX+kWarningButtonW) Import(false);
+        }
+        return;
+    }
     if (!m_controllerWarning)
     {
         MenuPage::HandlePointer(pointer);
-        if (m_controllerWarning && pointer.clicked) m_warningPointerConsumed = true;
+        if ((m_controllerWarning || !m_notice.empty() || !m_files.empty()) && pointer.clicked) m_warningPointerConsumed = true;
         return;
     }
     if (pointer.y >= kWarningButtonY && pointer.y < kWarningButtonY + 17.0f)
@@ -472,7 +566,7 @@ void ControllerPresetsPage::HandlePointer(const MenuPointer &pointer)
 void ControllerPresetsPage::Draw(UiRenderer &ui, int dx, int dy, float progress, float dist, float a)
 {
     MenuPage::Draw(ui, dx, dy, progress, dist, a);
-    if (!m_controllerWarning || !m_resources) return;
+    if ((!m_controllerWarning && m_notice.empty() && m_files.empty()) || !m_resources) return;
     const float ox = dx * progress * dist, oy = dy * progress * dist;
     auto fade = [a](XrColor4f c) { c.a *= a; return c; };
     const float x = kWarningX + ox, y = kWarningY + oy;
@@ -485,6 +579,32 @@ void ControllerPresetsPage::Draw(UiRenderer &ui, int dx, int dy, float progress,
         const float scale = tw > kWarningW-16.0f ? (kWarningW-16.0f)/tw : 1.0f;
         ui.DrawText(font, text, cx-tw*scale/2, cy-(ui.GetFontPHeight(font)/2+ui.GetFontPStart(font))*scale, scale, fade(ink));
     };
+    if (!m_notice.empty() || !m_files.empty())
+    {
+        const float cx = x+kWarningW/2;
+        auto button = [&](float bx, float by, const char *label, bool primary)
+        {
+            ui.DrawQuadRounded(bx, by, kWarningButtonW, 17, fade(primary ? kMenuSelectionFillColor : kMenuCardColor), 4);
+            centered(m_resources->bodyFont, label, bx+kWarningButtonW/2, by+8.5f, primary ? kMenuSelectionColor : kMenuTextColor);
+        };
+        if (m_files.empty())
+        {
+            centered(m_resources->bodyBoldFont, m_notice.c_str(), cx, y+24, kMenuSelectionColor);
+            centered(m_resources->cardFont, m_detail.c_str(), cx, y+50, kMenuTextColor);
+            button(cx-kWarningButtonW/2, kWarningButtonY+oy, "OK", true);
+        }
+        else
+        {
+            centered(m_resources->bodyBoldFont, "Import presets", cx, y+11, kMenuSelectionColor);
+            centered(m_resources->cardFont, m_detail.c_str(), cx, y+25, kMenuTextColor);
+            centered(m_resources->bodyFont, m_files[m_fileIndex].c_str(), cx, y+41, kMenuTextColor);
+            button(kWarningNoX+ox, y+55, "< Previous", false);
+            button(kWarningYesX+ox, y+55, "Next >", false);
+            button(kWarningNoX+ox, kWarningButtonY+oy, "Cancel", false);
+            button(kWarningYesX+ox, kWarningButtonY+oy, "Import", true);
+        }
+        return;
+    }
     centered(m_resources->bodyBoldFont, "Virtual Boy controller mode", x+kWarningW/2, y+11, kMenuSelectionColor);
     for (int i = 0; i < 5; ++i)
         centered(m_resources->cardFont, kWarningLines[i], x+kWarningW/2, y+26+i*11, kMenuTextColor);

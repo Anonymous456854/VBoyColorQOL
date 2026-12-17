@@ -42,6 +42,12 @@ public:
     virtual bool WriteRomsFile(const std::string &fileName, bool inStatesDir, const void *data, size_t size) = 0;
     // Read counterpart to WriteRomsFile - empty if not found or unreadable.
     virtual std::vector<uint8_t> ReadRomsFile(const std::string &fileName, bool inStatesDir) = 0;
+    virtual std::vector<uint8_t> ReadLimitedRomsFile(const std::string &name, size_t limit)
+    {
+        auto bytes = ReadRomsFile(name, false);
+        if (bytes.size() > limit) bytes.clear();
+        return bytes;
+    }
     virtual bool RomsFileExists(const std::string &fileName, bool inStatesDir) const = 0;
     // File names (not paths) directly inside a subfolder of the ROMs folder,
     // sorted. Optional: platforms that can't list folders (Android's SAF

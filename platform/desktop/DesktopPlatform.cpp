@@ -291,6 +291,17 @@ std::vector<uint8_t> DesktopPlatform::ReadRomsFile(const std::string &fileName, 
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+std::vector<uint8_t> DesktopPlatform::ReadLimitedRomsFile(const std::string &name, size_t limit)
+{
+    std::ifstream in(U8(PathFor(name, false)), std::ios::binary);
+    if (!in) return {};
+    std::vector<uint8_t> bytes(limit + 1);
+    in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (in.bad() || !in.eof()) return {};
+    bytes.resize(static_cast<size_t>(in.gcount()));
+    return bytes;
+}
+
 bool DesktopPlatform::RomsFileExists(const std::string &fileName, bool inStatesDir) const
 {
     std::error_code ec;
