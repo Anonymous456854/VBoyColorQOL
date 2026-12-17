@@ -1,5 +1,9 @@
 # VBoyColorQOL changelog
 
+## devbuild12 (development branch)
+
+- Let GLFW gamepad input take over from idle XInput in Automatic mode. Add distinct Controls icons and a troubleshooting tip on the Input source page.
+
 ## devbuild11 (development branch)
 
 - Show mapped gameplay and menu actions in the input tester. Label both binding columns and draw a device symbol on assigned inputs.

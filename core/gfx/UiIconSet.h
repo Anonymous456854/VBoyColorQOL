@@ -13,6 +13,12 @@ inline constexpr UiIconId kIconVirtualBoyController = static_cast<UiIconId>(stat
 inline constexpr UiIconId kIconFavoriteStar = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 3);
 inline constexpr UiIconId kIconSearch = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 4);
 
+inline constexpr UiIconId kControlButtons = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 5);
+inline constexpr UiIconId kControlKeyboard = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 6);
+inline constexpr UiIconId kControlPresets = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 7);
+inline constexpr UiIconId kControlPulse = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 8);
+inline constexpr UiIconId kControlPlug = static_cast<UiIconId>(static_cast<int>(UiIconId::Count) + 9);
+
 // Loads the scale-specific packed icon atlases built by
 // tools/pack_icon_atlas.py and draws individual icons via one shared UV grid.
 class UiIconSet

@@ -62,7 +62,7 @@ public:
     void Init(UiRenderer &ui, const UiMenuResources &r) override
     {
         auto list = std::make_shared<MenuList>(ui, r.bodyFont, kContentX, kContentTop,
-                                               kContentWidth, kContentHeight, 40.0f, r.icons);
+                                               kContentWidth, kContentHeight - 25.0f, 36.0f, r.icons);
         list->SetFonts(r.bodyBoldFont, r.captionBoldFont);
         list->SetSubtitleFont(r.cardFont);
         message = list->AddHeader("Input source");
@@ -71,7 +71,7 @@ public:
             choices[id]->SetSubtitle(description);
         };
         using namespace ButtonMapper;
-        add(SourceAuto, "Automatic", "Uses one source at a time. Tries XInput first, then GLFW Gamepad, then raw joysticks.");
+        add(SourceAuto, "Automatic", "Follows input from XInput or GLFW Gamepad. Uses raw input if neither is connected.");
         add(SourceXInput, "XInput only", "Uses Windows XInput. Try this when a virtual gamepad causes duplicate presses.");
         add(SourceMapped, "GLFW Gamepad only", "Uses recognized layouts. Choose this if XInput misses your gamepad.");
         add(SourceRaw, "Raw joystick only", "Reads buttons, hats and axes directly. Use for unrecognized layouts.");
@@ -81,6 +81,22 @@ public:
             else if (back) Navigate(back, -1);
         });
         m_menu.Init();
+    }
+    void Draw(UiRenderer &ui, int dx, int dy, float p, float dist, float a) override
+    {
+        MenuPage::Draw(ui, dx, dy, p, dist, a);
+        const auto font = m_resources->cardFont;
+        auto ink = kMenuDimTextColor;
+        ink.a *= a;
+        float y = kContentBottom - 20.0f + dy*p*dist;
+        for (const char *line : {"If none of these options work, try a controller remapper",
+                                 "that creates a virtual XInput gamepad."})
+        {
+            const float width = ui.GetTextWidth(font, line);
+            const float scale = width > kContentWidth-8 ? (kContentWidth-8)/width : 1.0f;
+            ui.DrawText(font, line, kContentX+4+dx*p*dist, y, scale, ink);
+            y += 10.0f;
+        }
     }
     void OnShow() override
     {

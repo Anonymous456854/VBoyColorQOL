@@ -7,6 +7,7 @@
 
 namespace
 {
+    constexpr int kCustomCount = 8;
     constexpr int kAtlasSizes[] = {10, 20, 30, 40, 50, 60};
     // MenuList draws the largest icons at 10 logical pixels. Footer hints
     // are slightly smaller at 9, so this covers every current icon use.
@@ -54,12 +55,12 @@ void UiIconSet::Draw(UiRenderer &ui, UiIconId id, float x, float y, float size, 
         SupportPage::DrawCoffeeCup(ui, x, y, size, color);
         return;
     }
-    if (id == kIconVirtualBoyController || id == kIconFavoriteStar || id == kIconSearch)
+    const int icon = static_cast<int>(id) - static_cast<int>(kIconVirtualBoyController);
+    if (icon >= 0 && icon < kCustomCount)
     {
         if (!m_customIcons.IsValid()) return;
-        const int icon = id == kIconVirtualBoyController ? 0 : id == kIconFavoriteStar ? 1 : 2;
-        ui.DrawImageRegion(m_customIcons, x, y, size, size, icon / 3.0f, 0.0f,
-                           (icon + 1) / 3.0f, 1.0f, alpha, tint);
+        ui.DrawImageRegion(m_customIcons, x, y, size, size, float(icon) / kCustomCount, 0.0f,
+                           float(icon + 1) / kCustomCount, 1.0f, alpha, tint);
         return;
     }
     if (static_cast<size_t>(id) >= static_cast<size_t>(UiIconId::Count)) return;
@@ -70,7 +71,7 @@ void UiIconSet::Draw(UiRenderer &ui, UiIconId id, float x, float y, float size, 
 void UiIconSet::LoadCustomIcons(UiRenderer &ui)
 {
     if (m_customIcons.IsValid()) return;
-    constexpr int n = 64, w = n * 3;
+    constexpr int n = 64, w = n * kCustomCount;
     std::vector<uint8_t> rgba(w * n * 4, 255);
     // White alpha masks: VB controller silhouette with twin D-pads and
     // a smooth five-point star, and a ring with a rounded diagonal search
@@ -111,7 +112,41 @@ void UiIconSet::LoadCustomIcons(UiRenderer &ui)
         const float hx = x-ax-t*vx, hy = y-ay-t*vy;
         return ring || hx*hx+hy*hy <= .065f*.065f;
     };
-    for (int icon = 0; icon < 3; ++icon)
+    // Controls use the same tinted alpha masks, in a 20-unit square.
+    auto control = [](int icon, float x, float y) {
+        auto dot = [&](float cx, float cy, float r) {
+            return (x-cx)*(x-cx)+(y-cy)*(y-cy) <= r*r;
+        };
+        auto box = [&](float cx, float cy, float w, float h, float r) {
+            const float u = std::max(0.f, std::abs(x-cx)-w/2+r);
+            const float v = std::max(0.f, std::abs(y-cy)-h/2+r);
+            return u*u+v*v <= r*r;
+        };
+        auto line = [&](float ax, float ay, float bx, float by) {
+            const float u = bx-ax, v = by-ay;
+            const float t = std::clamp(((x-ax)*u+(y-ay)*v)/(u*u+v*v),0.f,1.f);
+            return dot(ax+t*u,ay+t*v,1.15f);
+        };
+        switch (icon)
+        {
+        case 3: // Face buttons
+            return dot(10,4,2.8f) || dot(10,16,2.8f) || dot(4,10,2.8f) || dot(16,10,2.8f);
+        case 4: // Keyboard
+            if (!box(10,10,18,13,2) || box(10,13.8f,10,1.6f,.4f)) return false;
+            for (int i=0; i<5; ++i)
+                if (box(4+3*i,6.5f,1.8f,1.8f,.3f) || box(4+3*i,10,1.8f,1.8f,.3f)) return false;
+            return true;
+        case 5: // Stacked preset cards
+            return box(10,5.5f,16,8,1.6f) || box(10,12.5f,14,2.4f,1) || box(10,16.8f,11,2.4f,1);
+        case 6: // Test signal
+            return line(2,10,5,10) || line(5,10,8,3) || line(8,3,12,17) ||
+                   line(12,17,15,10) || line(15,10,18,10);
+        default: // Input plug
+            return box(7,5,2.5f,7,1) || box(13,5,2.5f,7,1) ||
+                   box(10,8,14,2.5f,1) || box(10,10.8f,11,8,3) || box(10,16,3,5,1);
+        }
+    };
+    for (int icon = 0; icon < kCustomCount; ++icon)
         for (int py = 0; py < n; ++py)
             for (int px = 0; px < n; ++px)
             {
@@ -121,7 +156,7 @@ void UiIconSet::LoadCustomIcons(UiRenderer &ui)
                     {
                         const float x = (px + (sx + .5f) / 4.0f) / n;
                         const float y = (py + (sy + .5f) / 4.0f) / n;
-                        bool hit = icon == 2 ? search(x,y) : icon == 1 ? inside(x,y,star,10) : inside(x,y,pad,static_cast<int>(sizeof(pad)/sizeof(pad[0])));
+                        bool hit = icon >= 3 ? control(icon, x*20, y*20) : icon == 2 ? search(x,y) : icon == 1 ? inside(x,y,star,10) : inside(x,y,pad,static_cast<int>(sizeof(pad)/sizeof(pad[0])));
                         if (!icon)
                         {
                             hit = hit && !cross(x,y,.23f,.35f) && !cross(x,y,.77f,.35f);

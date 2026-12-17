@@ -2,6 +2,7 @@
 #include "menu/pages/EmulatorButtonMapPage.h"
 #include "menu/pages/FolderPage.h"
 #include "io/Updater.h"
+#include "gfx/UiIconSet.h"
 #include "emu/AutoColors.h"
 #include "emu/Emulator.h"
 #include "io/Platform.h"
@@ -114,7 +115,7 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
                        emulatorButtonMapPage->OpenFor("", "", nullptr); // (the general mapping)
                        emulatorButtonMapPage->sidebarItem = sidebarItem;
                        Navigate(emulatorButtonMapPage, 1);
-                   }, nullptr, nullptr, UiIconId::Mapping)
+                   }, nullptr, nullptr, kControlButtons)
         ->opensPage = true;
     // The phone: move the on-screen controls (see TouchControls' edit mode).
     if (resources.buttonMappingProfile == ButtonMappingProfile::Phone)
@@ -148,20 +149,20 @@ void SettingsPage::Init(UiRenderer &ui, const UiMenuResources &resources)
     // The window app's hotkeys (and the painting tools' keys).
     if (resources.buttonMappingProfile == ButtonMappingProfile::Desktop)
         list->AddEntry("Hotkeys", [this](MenuItem *)
-                       { if (hotkeysPage) Navigate(hotkeysPage, 1); }, nullptr, nullptr, UiIconId::Mapping)
+                       { if (hotkeysPage) Navigate(hotkeysPage, 1); }, nullptr, nullptr, kControlKeyboard)
             ->opensPage = true;
     if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
         list->AddEntry("Controller presets", [this](MenuItem *) {
             if (controllerPresetsPage) Navigate(controllerPresetsPage, 1);
-        }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
+        }, nullptr, nullptr, kControlPresets)->opensPage = true;
     if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
         list->AddEntry("Input tester", [this](MenuItem *) {
             if (inputTester) Navigate(inputTester, 1);
-        }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
+        }, nullptr, nullptr, kControlPulse)->opensPage = true;
     if (resources.buttonMappingProfile != ButtonMappingProfile::Phone)
         list->AddEntry("Input source", [this](MenuItem *) {
             if (inputSource) Navigate(inputSource, 1);
-        }, nullptr, nullptr, UiIconId::Mapping)->opensPage = true;
+        }, nullptr, nullptr, kControlPlug)->opensPage = true;
     // (a flat window or phone has no screen to place)
     if (resources.buttonMappingProfile == ButtonMappingProfile::Vr)
         list->AddEntry("Adjust screen", [this](MenuItem *)

@@ -31,6 +31,35 @@ namespace
     bool g_virtualBoyControllerMode = true;
     int g_source = SourceAuto;
 
+    // A connected but idle source must not hide input from the other API.
+    // Only new presses can take ownership, so a delayed release from a
+    // mirrored pad cannot replay an earlier button or menu chord.
+    struct AutomaticInput
+    {
+        DesktopGamepad previousX{}, previousMapped{};
+        GamepadSource owner = SourceNone;
+
+        DesktopGamepad Select(bool hasX, DesktopGamepad x, bool hasMapped, DesktopGamepad mapped)
+        {
+            const auto fresh = [](DesktopGamepad now, DesktopGamepad last) {
+                return (now.bits & ~last.bits) != 0 || (now.menu && !last.menu);
+            };
+            if (fresh(x, previousX)) owner = SourceXInput;
+            else if ((mapped.bits & ~previousMapped.bits & ~x.bits) ||
+                     (mapped.menu && !previousMapped.menu && !x.menu))
+                owner = SourceMapped;
+            else if ((owner == SourceXInput && !hasX) || (owner == SourceMapped && !hasMapped))
+                owner = SourceNone;
+            previousX = x;
+            previousMapped = mapped;
+            if (owner == SourceNone)
+                owner = hasX ? SourceXInput : hasMapped ? SourceMapped : SourceNone;
+            activeSource = owner;
+            return owner == SourceXInput ? x : mapped;
+        }
+    };
+    AutomaticInput automatic;
+
     bool IsGpaControllerName(const char *rawName)
     {
         if (!rawName)
@@ -356,8 +385,10 @@ void SetVirtualBoyControllerMode(bool enabled)
 
 void SetGamepadSource(int source)
 {
-    g_source = source >= ButtonMapper::SourceAuto && source <= ButtonMapper::SourceRaw
-        ? source : ButtonMapper::SourceAuto;
+    if (source < ButtonMapper::SourceAuto || source > ButtonMapper::SourceRaw)
+        source = ButtonMapper::SourceAuto;
+    if (source != g_source) automatic = {};
+    g_source = source;
 }
 
 DesktopGamepad PollDesktopGamepads()
@@ -374,21 +405,32 @@ DesktopGamepad PollDesktopGamepads()
     }();
     (void)mappingsLoaded;
     using namespace ButtonMapper;
-    // Choose by connection, including idle pads. Falling through on zero
-    // buttons would reintroduce phantom presses from a second source.
     const bool gpa = g_virtualBoyControllerMode && FromRaw(out, true);
     SetGpaAdapterActive(gpa);
     if (gpa)
+    {
+        automatic = {};
         activeSource = SourceGpa;
+        return out;
+    }
+    if (g_source == SourceAuto)
+    {
+        DesktopGamepad x{}, mapped{};
+        bool hasX = false;
 #ifdef _WIN32
-    else if ((g_source == SourceAuto || g_source == SourceXInput) && FromXInput(out))
-        activeSource = SourceXInput;
+        hasX = FromXInput(x);
 #endif
-    else if ((g_source == SourceAuto || g_source == SourceMapped) && FromGlfw(out))
-        activeSource = SourceMapped;
-    else if ((g_source == SourceAuto || g_source == SourceRaw) && FromRaw(out, false))
-        activeSource = SourceRaw;
-    else
-        activeSource = SourceNone;
+        const bool hasMapped = FromGlfw(mapped);
+        out = automatic.Select(hasX, x, hasMapped, mapped);
+        // Never reinterpret a recognized pad as raw just because it is idle.
+        if (!hasX && !hasMapped && FromRaw(out, false)) activeSource = SourceRaw;
+        return out;
+    }
+    activeSource = SourceNone;
+#ifdef _WIN32
+    if (g_source == SourceXInput && FromXInput(out)) activeSource = SourceXInput;
+#endif
+    if (g_source == SourceMapped && FromGlfw(out)) activeSource = SourceMapped;
+    if (g_source == SourceRaw && FromRaw(out, false)) activeSource = SourceRaw;
     return out;
 }
