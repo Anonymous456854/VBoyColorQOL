@@ -92,9 +92,6 @@ jobs:
           cp docs/FORK-CHANGELOG.md docs/BUILDING.md docs/COLOR_PACKS.md docs/RELEASE-NOTES.md "$dir/docs/"
           cp assets/logo/vboycolor-logo.png "$dir/assets/logo/"
           cp assets/BoxArt-README.txt "$dir/assets/"
-          if [[ "$GITHUB_REF" == refs/heads/dev ]]; then
-            cp docs/Devbuild8-checklist.html "$dir/"
-          fi
           7z a -tzip "$dir.zip" "$dir" > /dev/null
           7z t "$dir.zip" > /dev/null
           echo "PACKAGE=$dir" >> "$GITHUB_ENV"
