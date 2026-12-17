@@ -1055,6 +1055,12 @@ void OpenXrApp::RenderFrame()
     {
         joypadBits = ButtonMapper::TranslateToVBBitmask(gameplayButtonStates, m_appMenu.Controls().Buttons(m_settings));
     }
+    else if (m_appMenu.TestingInput())
+    {
+        const auto &mapping = m_appMenu.Controls().Buttons(m_settings);
+        m_appMenu.ShowMappedInput(ButtonMapper::TranslateToVBBitmask(gameplayButtonStates, mapping),
+            ButtonMapper::MenuButtonDown(gameplayButtonStates, ButtonMapper::MenuBindings(mapping, m_settings.vbButtons)));
+    }
     m_emulator.SetGameplayInput(joypadBits);
     // Before RunFrame, and even while paused: a palette change from the
     // menu re-colors the frame already on screen (see SetShadePalette).

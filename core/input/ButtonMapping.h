@@ -134,7 +134,8 @@ namespace ButtonMapper {
 
     // Standard menu X, Y and Edit. Navigation and confirmation stay fixed.
     bool IsMenuShortcutButton(int button);
-    uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[3]);
+    bool ValidShortcut(int device, int button);
+    uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[3], int device = DeviceGamepad);
 
     // The window and phone apps' settings from before by-position A/B
     // (settings version < 21) still hold the old default (A on A, B on B):

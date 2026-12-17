@@ -140,6 +140,8 @@ public:
         return m_open && !m_sidebarFocus && m_currentPage == &m_inputSource &&
                !m_nextPage && m_inputSource.Preview() >= 0 ? m_inputSource.Preview() : saved;
     }
+    bool TestingInput() const { return m_open && m_currentPage == &m_inputTester && !m_sidebarFocus; }
+    void ShowMappedInput(uint32_t bits, bool menu) { m_inputTester.SetGameplay(bits, menu); }
     bool IsOpen() const { return m_open; }
     void ApplyGameplayInputSuppression(uint32_t buttonStates[3]) const;
     // For platforms that read raw keys instead of the bitmask (pc2d's

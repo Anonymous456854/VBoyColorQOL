@@ -882,6 +882,17 @@ void MenuList::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha)
         const float y = rowY(i);
         if (entry.isHeader)
         {
+            if (entry.bindingHeader && shown(y, kGroupHeaderHeight))
+            {
+                const float chipW = std::min(80.0f, (w - 96.0f) / 2.0f);
+                for (int col = 0; col < 2; ++col)
+                {
+                    const char *heading = col ? "Secondary" : "Primary";
+                    const float cx = x + w - kRowPad - chipW / 2 - (1-col)*(chipW+5);
+                    ui.DrawText(m_headerFont, heading, cx-ui.GetTextWidth(m_headerFont,heading)/2,
+                        TextY(ui,m_headerFont,y+kGroupHeaderHeight/2-0.5f),1.0f,WithAlpha(kMenuDimTextColor,alpha));
+                }
+            }
             if (shown(y, kGroupHeaderHeight))
                 ui.DrawText(m_headerFont, entry.text, x + 2.0f, TextY(ui, m_headerFont, y + kGroupHeaderHeight / 2.0f - 0.5f),
                             1.0f, WithAlpha(kMenuDimTextColor, alpha));
@@ -1039,9 +1050,36 @@ void MenuList::Draw(UiRenderer &ui, float offsetX, float offsetY, float alpha)
                 else
                     ui.DrawQuadRounded(chipX, chipY, chipW, chipH, WithAlpha({0.2f, 0.215f, 0.28f, 0.6f}, alpha), 3.5f);
                 const UiFontHandle chipFont = active ? m_boldFont : m_font;
+                const auto ink = active ? textColor : WithAlpha(txt == "-" ? kMenuDimTextColor : Color, alpha);
+                const int symbol = entry.bindingIcon[column];
+                if (symbol)
+                {
+                    const float sx = chipX+5, sy = centerY-3.5f;
+                    const auto cut = WithAlpha(kMenuSidebarColor, alpha);
+                    if (symbol == 1)
+                    {
+                        ui.DrawQuadRounded(sx,sy,12,7,ink,1);
+                        for (int row = 0; row < 2; ++row)
+                            for (int key = 0; key < 5; ++key)
+                                ui.DrawQuad(sx+1+2*key,sy+1+2*row,1.4f,1.2f,cut);
+                        ui.DrawQuad(sx+3,sy+5,6,1,cut);
+                    }
+                    else
+                    {
+                        ui.DrawQuadRounded(sx,sy,12,5.5f,ink,2.5f);
+                        ui.DrawQuadRounded(sx,sy+2,4,5,ink,2);
+                        ui.DrawQuadRounded(sx+8,sy+2,4,5,ink,2);
+                        ui.DrawQuad(sx+1.5f,sy+2.5f,3,1,cut);
+                        ui.DrawQuad(sx+2.5f,sy+1.5f,1,3,cut);
+                        ui.DrawQuadRounded(sx+7,sy+3,1.5f,1.5f,cut,0.75f);
+                        ui.DrawQuadRounded(sx+9,sy+1.5f,1.5f,1.5f,cut,0.75f);
+                    }
+                }
+                const float inset = symbol ? 18.0f : 0.0f;
                 const float tw = ui.GetTextWidth(chipFont, txt);
-                ui.DrawText(chipFont, txt, chipX + (chipW - tw) / 2.0f, TextY(ui, chipFont, centerY), 1.0f,
-                            active ? textColor : WithAlpha(txt == "-" ? kMenuDimTextColor : Color, alpha));
+                const float scale = tw > 0 ? std::min(1.0f, (chipW-inset-5)/tw) : 1.0f;
+                ui.DrawText(chipFont, txt, chipX+(chipW+inset-tw*scale)/2,
+                    centerY+(TextY(ui,chipFont,centerY)-centerY)*scale, scale, ink);
             }
             continue;
         }

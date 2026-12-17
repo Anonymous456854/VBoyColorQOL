@@ -9,7 +9,7 @@ This is the first public beta of VBoyColorQOL, version `v1.0.0-beta.12.5`. It is
 
 ## Development build 7 (dev branch)
 
-The devbuild10 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
+The devbuild11 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
 
 In Settings > Library, **Homebrew games at end of library** (off by default) places Homebrew after other visible games for A–Z, US/JP and score sorts. The category filters show only their category; Homebrew itself and chronological Recents remain unaffected. This preference is stored separately in the desktop/VR settings (introduced in v34; older settings migrate automatically; back up before downgrading).
 
@@ -23,7 +23,9 @@ Settings v37 defaults to Automatic on upgrade. Desktop and VR save their choices
 
 ### Input tester
 
-Settings > Controls > Input tester highlights gamepad inputs before remapping. Hold B to return or select the footer. The tester combines gamepads on the active input path and shows digital thresholds. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
+Settings > Controls > Input tester highlights mapped Virtual Boy actions using the current game's override when present. Menu and the standard X, Y and Edit shortcuts have separate indicators. Hold the menu Back control (B or Escape) to return or select the footer. The game stays paused.
+
+Button mapping shows keyboard and controller symbols for Primary and Secondary. Either binding activates the action. X, Y and Edit accept desktop keys and controller shortcuts. Navigation and confirm/back controls remain reserved. Assigning a shortcut already in use swaps the bindings. Typing takes priority in text fields. Back up the preset folder before downgrading because older builds may reject new shortcut bindings. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
 
 Back up settings and controller presets before upgrading. Settings v37 and preset format 3 include Edit. Older presets default to L3. Older builds may reject updated files.
 

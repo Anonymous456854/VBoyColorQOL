@@ -45,7 +45,7 @@ namespace
 
     bool g_typing = false; // a text field takes the keyboard (see OnChar)
 
-    void PollDesktopButtonState(GLFWwindow *window, uint32_t buttonStates[3])
+    void PollDesktopButtonState(GLFWwindow *window, uint32_t buttonStates[3], const AppSettings *menuSettings = nullptr)
     {
         using namespace ButtonMapper;
         buttonStates[DeviceGamepad] = 0;
@@ -64,13 +64,32 @@ namespace
         menuKey(GLFW_KEY_ESCAPE, EmuButton_B);
         if (!g_typing) // (typing: those keys type - see OnChar)
         {
-            menuKey(GLFW_KEY_S, EmuButton_A);
-            menuKey(GLFW_KEY_A, EmuButton_B);
+            bool custom[3]{};
+            auto assigned = [&](int key) {
+                if (!menuSettings || menuSettings->virtualBoyControllerMode) return false;
+                for (const auto &pair : menuSettings->menuXY)
+                    for (const auto &b : pair.Buttons)
+                        if (b.IsSet && b.InputDevice == DeviceKeyboard && b.ButtonIndex == key) return true;
+                return false;
+            };
+            if (menuSettings && !menuSettings->virtualBoyControllerMode)
+            {
+                constexpr int actions[] = {EmuButton_X, EmuButton_Y, EmuButton_LThumb};
+                for (int i = 0; i < 3; ++i)
+                    for (const auto &b : menuSettings->menuXY[i].Buttons)
+                        if (b.IsSet && b.InputDevice == DeviceKeyboard && ValidShortcut(DeviceKeyboard, b.ButtonIndex))
+                        {
+                            custom[i] = true;
+                            menuKey(b.ButtonIndex, actions[i]);
+                        }
+            }
+            if (!assigned(GLFW_KEY_S)) menuKey(GLFW_KEY_S, EmuButton_A);
+            if (!assigned(GLFW_KEY_A)) menuKey(GLFW_KEY_A, EmuButton_B);
             if (glfwGetKey(window, GLFW_KEY_LEFT_ALT) != GLFW_PRESS && glfwGetKey(window, GLFW_KEY_RIGHT_ALT) != GLFW_PRESS)
                 menuKey(GLFW_KEY_ENTER, EmuButton_A); // (Alt+Enter: fullscreen)
             menuKey(GLFW_KEY_BACKSPACE, EmuButton_B);
-            menuKey(GLFW_KEY_W, EmuButton_Y); // (the library's list/cards switch)
-            menuKey(GLFW_KEY_D, EmuButton_X);
+            if (!custom[1] && !assigned(GLFW_KEY_W)) menuKey(GLFW_KEY_W, EmuButton_Y);
+            if (!custom[0] && !assigned(GLFW_KEY_D)) menuKey(GLFW_KEY_D, EmuButton_X);
         }
 
         buttonStates[DeviceGamepad] |= PollDesktopGamepads().bits;
@@ -950,7 +969,7 @@ int main(int argc, char **argv)
             g_typing = appMenu.WantsText();
 
             std::memcpy(lastButtonStates, buttonStates, sizeof(buttonStates));
-            PollDesktopButtonState(window, buttonStates);
+            PollDesktopButtonState(window, buttonStates, &settings);
             if (blockMenuChord)
             {
                 buttonStates[ButtonMapper::DeviceGamepad] &= ~menuChord;
@@ -998,6 +1017,9 @@ int main(int argc, char **argv)
                 emulator.SetGameplayInput(altDown ? 0 : PollGameplayInput(window, settings, blockMenuChord, appMenu) | touchBits);
                 emulator.RunFrame(deltaSeconds);
             }
+            else if (appMenu.TestingInput())
+                appMenu.ShowMappedInput(altDown ? 0 : PollGameplayInput(window, settings, blockMenuChord, appMenu) | touchBits,
+                                        mappedMenu);
 
             if (appMenu.NeedsDraw())
                 appMenu.RenderToBuffer(uiRenderer);

@@ -26,8 +26,8 @@ public:
 
     void Init(UiRenderer &ui, const UiMenuResources &resources) override;
     std::string Title() const override { return "Button mapping"; }
-    void OnShow() override { if (!m_rowEntries.empty()) RefreshLabels(false); }
-    std::string Subtitle() const override { return m_game.empty() ? "Settings" : m_gameTitle; }
+    void OnShow() override { m_feedback.clear(); if (!m_rowEntries.empty()) RefreshLabels(false); }
+    std::string Subtitle() const override { return !m_feedback.empty() ? m_feedback : m_game.empty() ? "Settings" : m_gameTitle; }
 
     // Edit a game's own mapping (game: RomEntry::name; it starts from the
     // general one until it has its own; back: where B goes), or "" the
@@ -40,6 +40,7 @@ public:
 
 private:
     // buttonIndex: row into kButtons; column: 0 = primary, 1 = secondary.
+    std::string m_feedback;
     void StartCapture(int buttonIndex, int column);
     void ResetMapping();
     void ApplyDefaultMapping(bool overwrite);

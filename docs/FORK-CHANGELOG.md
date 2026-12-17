@@ -1,5 +1,10 @@
 # VBoyColorQOL changelog
 
+## devbuild11 (development branch)
+
+- Show mapped gameplay and menu actions in the input tester. Label both binding columns and draw a device symbol on assigned inputs.
+- Support keyboard and additional controller shortcuts for X, Y and Edit, including preset transfers.
+
 ## devbuild10 (development branch)
 
 - Select one gamepad input source with a timed preview. Show the active source in the input tester. Settings v37 preserves existing mappings.

@@ -139,7 +139,7 @@ void EmulatorButtonMapPage::Init(UiRenderer &ui, const UiMenuResources &resource
     // The icon identifies the emulated button; it is not either of the two
     // selectable physical bindings and therefore never receives focus tint.
     list->TintIconOnSelect = false;
-    list->AddHeader("Button mappings");
+    list->AddHeader("Action")->bindingHeader = true;
 
     // One row per VB button: its icon plus two side-by-side binding columns
     // (primary + secondary). Left/Right pick the column, pressing it rebinds
@@ -181,6 +181,8 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
     if (!m_settings)
         return;
 
+    m_feedback.clear();
+    m_rowEntries[buttonIndex]->bindingIcon[column] = 0;
     // Show a prompt in just the column being rebound; the other stays put.
     if (column == 0)
         m_rowEntries[buttonIndex]->SetText("press...");
@@ -197,20 +199,17 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
             return;
         if (vbBit >= 16)
         {
-            // Cancel on an unsupported input, rather than trapping the user
-            // in capture. These are global gamepad menu actions, not VB bits.
-            const bool valid = button.InputDevice == ButtonMapper::DeviceGamepad &&
-                               ButtonMapper::IsMenuShortcutButton(button.ButtonIndex);
+            const bool valid = ButtonMapper::ValidShortcut(button.InputDevice, button.ButtonIndex);
             if (valid)
             {
                 auto &slot = m_settings->menuXY[vbBit - 16].Buttons[column];
                 const auto previous = slot;
-                if (!previous.IsSet || previous.ButtonIndex != button.ButtonIndex)
+                if (!previous.IsSet || previous.InputDevice != button.InputDevice || previous.ButtonIndex != button.ButtonIndex)
                 {
                     bool swapped = false;
                     for (auto &pair : m_settings->menuXY)
                         for (auto &binding : pair.Buttons)
-                            if (&binding != &slot && binding.IsSet && binding.ButtonIndex == button.ButtonIndex)
+                            if (&binding != &slot && binding.IsSet && binding.InputDevice == button.InputDevice && binding.ButtonIndex == button.ButtonIndex)
                             {
                                 binding = swapped ? ButtonMapper::MappedButton{} : previous;
                                 swapped = true;
@@ -219,13 +218,13 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
                     // Older profiles can have both columns bound identically.
                     if (swapped && previous.IsSet)
                         for (auto &binding : m_settings->menuXY[vbBit - 16].Buttons)
-                            if (&binding != &slot && binding.IsSet && binding.ButtonIndex == previous.ButtonIndex)
+                            if (&binding != &slot && binding.IsSet && binding.InputDevice == previous.InputDevice && binding.ButtonIndex == previous.ButtonIndex)
                                 binding = {};
                 }
             }
             else
             {
-                // Unchanged on unsupported or cancel input.
+                m_feedback = "Reserved input - choose another";
                 RefreshLabels(false);
                 SetCaptureHook(nullptr);
                 SetRawCaptureHook(nullptr);
@@ -355,6 +354,11 @@ void EmulatorButtonMapPage::RefreshLabels(bool save)
         m_rowEntries[i]->Visible = !menuXY || (m_game.empty() && !m_settings->virtualBoyControllerMode &&
                                                m_mappingProfile != ButtonMappingProfile::Phone);
         const ButtonMapper::MappedButtons &pair = menuXY ? m_settings->menuXY[bit - 16] : Target()[bit];
+        for (int col = 0; col < 2; ++col)
+        {
+            const auto &b = pair.Buttons[col];
+            m_rowEntries[i]->bindingIcon[col] = !b.IsSet ? 0 : b.InputDevice == ButtonMapper::DeviceKeyboard ? 1 : 2;
+        }
         m_rowEntries[i]->SetText(BindingStr(pair.Buttons[0], m_settings->virtualBoyControllerMode));
         m_rowEntries[i]->SetSecondaryText(BindingStr(pair.Buttons[1], m_settings->virtualBoyControllerMode));
     }

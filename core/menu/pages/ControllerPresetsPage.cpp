@@ -46,7 +46,7 @@ constexpr const char *kWarningLines[] = {
         if (!set) { if (dev || bit) return false; out = {}; return true; }
         if (menu)
         {
-            if (dev != DeviceGamepad || !IsMenuShortcutButton(bit)) return false;
+            if (!ValidShortcut(dev, bit)) return false;
         }
         else if (dev == DeviceKeyboard)
         {
@@ -112,7 +112,7 @@ bool ControllerPresetsPage::Parse(const std::string &text, std::vector<Preset> &
             for (int j = 0; j < i; ++j)
                 for (const auto &x : p.menuXY[i].Buttons)
                     for (const auto &y : p.menuXY[j].Buttons)
-                        if (x.IsSet && y.IsSet && x.ButtonIndex == y.ButtonIndex) return false;
+                        if (x.IsSet && y.IsSet && x.InputDevice == y.InputDevice && x.ButtonIndex == y.ButtonIndex) return false;
         int hotkeys, painting;
         if (!(in >> hotkeys >> painting) || hotkeys < 0 || hotkeys > 1 || painting < 0 || painting > 1) return false;
         p.hotkeysSet = hotkeys != 0;
@@ -319,7 +319,21 @@ void ControllerPresetsPage::Apply()
                 m_settings->vbButtons[i] = merged;
             }
         }
-        for (int i = 0; i < 3; ++i) m_settings->menuXY[i] = p.menuXY[i];
+        for (int i = 0; i < 3; ++i)
+        {
+            auto &target = m_settings->menuXY[i];
+            if (p.vr == m_vr) target = p.menuXY[i];
+            else
+            {
+                ButtonMapper::MappedButtons merged{};
+                int n = 0;
+                for (const auto &b : target.Buttons)
+                    if (b.IsSet && b.InputDevice != ButtonMapper::DeviceGamepad) merged.Buttons[n++] = b;
+                for (const auto &b : p.menuXY[i].Buttons)
+                    if (b.IsSet && b.InputDevice == ButtonMapper::DeviceGamepad && n < 2) merged.Buttons[n++] = b;
+                target = merged;
+            }
+        }
         if (!m_vr && !p.vr)
         {
             for (int i = 0; i < kHotkeySlots; ++i) m_settings->hotkeys[i] = p.hotkeys[i];

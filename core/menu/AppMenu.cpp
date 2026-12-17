@@ -922,10 +922,14 @@ void AppMenu::Update(uint32_t buttonStates[3], uint32_t lastButtonStates[3], flo
     uint32_t previousMenuStates[3] = {lastButtonStates[0], lastButtonStates[1], lastButtonStates[2]};
     if (m_resources.settings && !m_resources.settings->virtualBoyControllerMode &&
         m_resources.buttonMappingProfile != ButtonMappingProfile::Phone &&
-        m_currentPage != &m_inputTester && !(m_currentPage && m_currentPage->Capturing()))
+        !(m_currentPage && m_currentPage->Capturing()))
     {
-        menuStates[0] = ButtonMapper::MapMenuXY(menuStates[0], m_resources.settings->menuXY);
-        previousMenuStates[0] = ButtonMapper::MapMenuXY(previousMenuStates[0], m_resources.settings->menuXY);
+        const int devices = m_resources.buttonMappingProfile == ButtonMappingProfile::Vr ? 3 : 1;
+        for (int d = 0; d < devices; ++d)
+        {
+            menuStates[d] = ButtonMapper::MapMenuXY(menuStates[d], m_resources.settings->menuXY, d);
+            previousMenuStates[d] = ButtonMapper::MapMenuXY(previousMenuStates[d], m_resources.settings->menuXY, d);
+        }
     }
     if (m_open && m_sidebarFocus)
         m_sidebarMenu.Update(menuStates, previousMenuStates, deltaSeconds);

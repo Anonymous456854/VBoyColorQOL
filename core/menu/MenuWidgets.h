@@ -311,6 +311,8 @@ public:
         // and pressFunction fires for whichever column is active. Used by
         // the button-mapping page's per-button primary + secondary bindings.
         bool twoColumn = false;
+        bool bindingHeader = false;
+        int bindingIcon[2]{}; // 0 empty, 1 keyboard, 2 controller
         std::string caption;
         std::string textSecondary;
         bool centered = false;         // an action row: its label centered (e.g. "Reset mapping")

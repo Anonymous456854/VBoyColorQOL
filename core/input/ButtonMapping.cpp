@@ -84,6 +84,9 @@ bool IsMenuShortcutButton(int button)
 {
     switch (button)
     {
+    case EmuButton_Enter: case EmuButton_Back:
+    case EmuButton_RightStickLeft: case EmuButton_RightStickRight:
+    case EmuButton_RightStickUp: case EmuButton_RightStickDown:
     case EmuButton_X: case EmuButton_Y: case EmuButton_LThumb:
     case EmuButton_LShoulder: case EmuButton_RShoulder:
     case EmuButton_L2: case EmuButton_R2: case EmuButton_RThumb:
@@ -93,13 +96,28 @@ bool IsMenuShortcutButton(int button)
     }
 }
 
-uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[3])
+bool ValidShortcut(int device, int button)
+{
+    if (device == DeviceKeyboard)
+    {
+        // Keep Escape, Enter, Backspace and the arrows for navigation.
+        return button >= 32 && button <= 348 && button != 256 && button != 257 &&
+               button != 259 && (button < 262 || button > 265);
+    }
+    if (device == DeviceGamepad) return IsMenuShortcutButton(button);
+    if (device != DeviceLeftTouch && device != DeviceRightTouch) return false;
+    return button == EmuButton_X || button == EmuButton_Y || button == EmuButton_GripTrigger ||
+           button == EmuButton_LThumb || button == EmuButton_RThumb;
+}
+
+uint32_t MapMenuXY(uint32_t raw, const MappedButtons (&bindings)[3], int device)
 {
     uint32_t result = raw & ~(ButtonMapping[EmuButton_X] | ButtonMapping[EmuButton_Y] | ButtonMapping[EmuButton_LThumb]);
+    if (device != DeviceGamepad) result = raw;
     uint32_t actions = 0;
     for (int i = 0; i < 3; ++i)
         for (const MappedButton &b : bindings[i].Buttons)
-            if (b.IsSet && b.InputDevice == DeviceGamepad && IsMenuShortcutButton(b.ButtonIndex))
+            if (b.IsSet && b.InputDevice == device && device != DeviceKeyboard && ValidShortcut(device, b.ButtonIndex))
             {
                 const uint32_t mask = ButtonMapping[b.ButtonIndex];
                 result &= ~mask;

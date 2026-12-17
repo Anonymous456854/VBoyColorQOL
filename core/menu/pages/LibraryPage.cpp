@@ -184,7 +184,10 @@ std::vector<MenuHint> LibraryPage::Hints() const
         using namespace ButtonMapper;
         for (const auto &b : m_settings->menuXY[2].Buttons)
         {
-            if (!b.IsSet || !IsMenuShortcutButton(b.ButtonIndex)) continue;
+            if (!b.IsSet || !ValidShortcut(b.InputDevice, b.ButtonIndex)) continue;
+            if (b.InputDevice == DeviceKeyboard)
+                return b.ButtonIndex >= 33 && b.ButtonIndex <= 96 ? std::string(1, char(b.ButtonIndex)) : "Key";
+            if (b.InputDevice != DeviceGamepad) return "VR";
             switch (b.ButtonIndex)
             {
             case EmuButton_LThumb: return "L3";
@@ -193,6 +196,10 @@ std::vector<MenuHint> LibraryPage::Hints() const
             case EmuButton_RShoulder: return "RB";
             case EmuButton_L2: return "LT";
             case EmuButton_R2: return "RT";
+            case EmuButton_RightStickLeft: return "RS-L";
+            case EmuButton_RightStickRight: return "RS-R";
+            case EmuButton_RightStickUp: return "RS-U";
+            case EmuButton_RightStickDown: return "RS-D";
             default: return MapButtonStr[b.ButtonIndex];
             }
         }
@@ -378,7 +385,8 @@ void LibraryPage::Update(uint32_t *buttonState, uint32_t *lastButtonState, float
     const bool gamepadStick = !vbMode &&
                               (buttonState[DeviceGamepad] & ButtonMapping[EmuButton_LThumb]) &&
                               !(lastButtonState[DeviceGamepad] & ButtonMapping[EmuButton_LThumb]);
-    if (vbSelect || questStick || gamepadStick)
+    const bool otherEdit = !vbMode && fresh(DeviceRightTouch, EmuButton_LThumb);
+    if (vbSelect || questStick || gamepadStick || otherEdit)
         EditSelected();
 }
 
