@@ -168,12 +168,46 @@ void EmulatorButtonMapPage::Init(UiRenderer &ui, const UiMenuResources &resource
         if (back)
             Navigate(back, -1);
     };
+    m_menu.XPress = [this]() { if (!UseShoulder()) ClearSelected(); };
+    m_menu.LPress = [this]() { if (UseShoulder()) ClearSelected(); };
     m_menu.Init();
 
     // Fill every untouched slot from the same table used by Reset Mapping.
     // Existing user bindings are preserved.
     ApplyDefaultMapping(false);
     RefreshLabels();
+}
+
+bool EmulatorButtonMapPage::UseShoulder() const
+{
+    return m_settings && m_settings->virtualBoyControllerMode;
+}
+
+void EmulatorButtonMapPage::ClearSelected()
+{
+    if (!m_list || Capturing() || m_mappingProfile == ButtonMappingProfile::Phone) return;
+    // The first entry is the non-interactive column header.
+    const int row = m_list->SelectedIndex() - 1;
+    if (row < 0 || row >= kButtonCount || !m_rowEntries[row]->Visible) return;
+    ClearSlot(kButtons[row].vbBit, m_list->GetActiveColumn());
+}
+
+void EmulatorButtonMapPage::ClearSlot(uint32_t bit, int column)
+{
+    if (!m_settings || column < 0 || column > 1 || bit >= 19) return;
+    if (bit >= 16 && (!m_game.empty() || UseShoulder())) return;
+    auto &pair = bit < 16 ? Target()[bit] : m_settings->menuXY[bit - 16];
+    const auto previous = pair.Buttons[column];
+    if (!previous.IsSet) return RefreshLabels(false);
+    pair.Buttons[column] = ButtonMapper::ClearedBinding;
+    if (SaveMapping())
+        m_feedback = "Binding cleared";
+    else
+    {
+        pair.Buttons[column] = previous;
+        m_feedback = "Save failed - binding restored";
+    }
+    RefreshLabels(false);
 }
 
 void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
@@ -197,6 +231,13 @@ void EmulatorButtonMapPage::StartCapture(int buttonIndex, int column)
     {
         if (*openingFrame)
             return;
+        if (button.InputDevice == ButtonMapper::DeviceKeyboard && button.ButtonIndex == 256) // GLFW_KEY_ESCAPE
+        {
+            SetCaptureHook(nullptr);
+            SetRawCaptureHook(nullptr);
+            ClearSlot(vbBit, column);
+            return;
+        }
         if (vbBit >= 16)
         {
             const bool valid = ButtonMapper::ValidShortcut(button.InputDevice, button.ButtonIndex);
@@ -249,6 +290,7 @@ void EmulatorButtonMapPage::ResetMapping()
     if (!m_settings)
         return;
 
+    m_feedback.clear();
     ApplyDefaultMapping(true);
     if (m_game.empty() && !m_settings->virtualBoyControllerMode)
     {
@@ -275,7 +317,7 @@ void EmulatorButtonMapPage::ApplyDefaultMapping(bool overwrite)
     auto bind = [this](uint32_t vbBit, int slot, int device, uint32_t button)
     {
         ButtonMapper::MappedButton &binding = Target()[vbBit].Buttons[slot];
-        if (!binding.IsSet)
+        if (!binding.IsSet && !binding.Cleared())
             binding = {true, device, static_cast<int>(button)};
     };
 
@@ -363,16 +405,16 @@ void EmulatorButtonMapPage::RefreshLabels(bool save)
         m_rowEntries[i]->SetSecondaryText(BindingStr(pair.Buttons[1], m_settings->virtualBoyControllerMode));
     }
 
-    if (!save)
-        return;
-    // always-on autosave - no explicit save action anywhere in the menu anymore
-    if (m_game.empty())
-        m_settings->Save(*m_platform);
-    else
-    {
-        GameControls::Save(*m_platform, m_game, m_gameButtons,
-            m_mappingProfile == ButtonMappingProfile::Phone || m_settings->virtualBoyControllerMode);
-        if (m_gameControls)
-            m_gameControls->Reload(*m_platform);
-    }
+    if (save && !SaveMapping()) m_feedback = "Could not save mapping";
+}
+
+bool EmulatorButtonMapPage::SaveMapping()
+{
+    if (!m_platform || !m_settings) return false;
+    if (m_game.empty()) return m_settings->Save(*m_platform);
+    if (!GameControls::Save(*m_platform, m_game, m_gameButtons,
+            m_mappingProfile == ButtonMappingProfile::Phone || m_settings->virtualBoyControllerMode))
+        return false;
+    if (m_gameControls) m_gameControls->Reload(*m_platform);
+    return true;
 }

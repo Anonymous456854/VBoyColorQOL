@@ -27,7 +27,13 @@ public:
     void Init(UiRenderer &ui, const UiMenuResources &resources) override;
     std::string Title() const override { return "Button mapping"; }
     void OnShow() override { m_feedback.clear(); if (!m_rowEntries.empty()) RefreshLabels(false); }
-    std::string Subtitle() const override { return !m_feedback.empty() ? m_feedback : m_game.empty() ? "Settings" : m_gameTitle; }
+    std::string Subtitle() const override
+    {
+        if (!m_feedback.empty()) return m_feedback;
+        if (m_mappingProfile == ButtonMappingProfile::Desktop && (m_game.empty() || Capturing()))
+            return "Press Esc while binding to unmap";
+        return m_game.empty() ? "Settings" : m_gameTitle;
+    }
 
     // Edit a game's own mapping (game: RomEntry::name; it starts from the
     // general one until it has its own; back: where B goes), or "" the
@@ -35,15 +41,22 @@ public:
     void OpenFor(const std::string &game, const std::string &title, MenuPage *back);
     std::vector<MenuHint> Hints() const override
     {
-        return {{UiIconId::ButtonA, "Change"}, {UiIconId::ButtonB, "Back"}};
+        std::vector<MenuHint> hints{{UiIconId::ButtonA, "Change"}, {UiIconId::ButtonB, "Back"}};
+        if (!Capturing() && m_mappingProfile != ButtonMappingProfile::Phone)
+            hints.push_back({UseShoulder() ? UiIconId::MapTriggerLeft : UiIconId::ButtonX, "Unmap"});
+        return hints;
     }
 
 private:
     // buttonIndex: row into kButtons; column: 0 = primary, 1 = secondary.
     std::string m_feedback;
+    bool UseShoulder() const;
+    void ClearSlot(uint32_t bit, int column);
+    void ClearSelected();
     void StartCapture(int buttonIndex, int column);
     void ResetMapping();
     void ApplyDefaultMapping(bool overwrite);
+    bool SaveMapping();
     void RefreshLabels(bool save = true);
     // The mapping being edited: the general one or m_gameButtons.
     using Mapping = ButtonMapper::MappedButtons[16];

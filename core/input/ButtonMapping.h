@@ -24,9 +24,15 @@ namespace ButtonMapper {
     struct MappedButton {
         bool IsSet = false;
         // Gamepad = 0; LTouch = 1; RTouch = 2
-        int InputDevice;
-        int ButtonIndex;
+        int InputDevice = 0;
+        int ButtonIndex = 0;
+
+        // An explicit blank must survive default initialization and
+        // per-game Menu fallback. Keep the existing settings layout.
+        bool Cleared() const { return !IsSet && InputDevice == -1 && ButtonIndex == 0; }
     };
+
+    inline constexpr MappedButton ClearedBinding{false, -1, 0};
 
     struct MappedButtons {
         MappedButton Buttons[2];

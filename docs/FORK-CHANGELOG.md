@@ -1,5 +1,10 @@
 # VBoyColorQOL changelog
 
+## devbuild13 (development branch)
+
+- Keep the menu open without a game and document Start + Select under Hotkeys.
+- Clear individual bindings with Esc during capture or the Unmap shortcut before capture. Preserve cleared slots across restarts.
+
 ## devbuild12 (development branch)
 
 - Let GLFW gamepad input take over from idle XInput in Automatic mode. Add distinct Controls icons and a troubleshooting tip on the Input source page.

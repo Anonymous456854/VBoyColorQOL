@@ -158,13 +158,7 @@ public:
         m_open = true;
     }
     void Hide() { m_open = false; m_saveConfirmationSeconds = 0.0f; }
-    void ToggleOpen()
-    {
-        if (m_open)
-            Hide();
-        else
-            Show();
-    }
+    void ToggleOpen();
 
     // 0 (fully closed) .. 1 (fully open) - drives the panel's fade/scale.
     // Composite callers multiply this into the panel's draw alpha.

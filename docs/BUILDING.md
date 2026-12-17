@@ -36,7 +36,7 @@ The Windows GitHub Actions workflow packages the two applications, bundled
 instructions, license notices and the 18 color packs. Normal branch builds
 use development version strings; tagged pre-release builds use the tag's
 pre-release label. The initial beta release branch also builds with the exact
-`beta.12.5` label. The dev branch builds with the same in-app version and a devbuild12 ZIP suffix; its workflow uploads an Actions artifact only, never modifies the public release.
+`beta.12.5` label. The dev branch builds with the same in-app version and a devbuild13 ZIP suffix; its workflow uploads an Actions artifact only, never modifies the public release.
 
 The accompanying source archive contains the matching tracked project files
 and pinned Beetle VB submodule source, with revision information. CMake fetches

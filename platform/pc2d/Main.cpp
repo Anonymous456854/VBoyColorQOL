@@ -177,7 +177,7 @@ namespace
         auto setDefault = [&](uint32_t vbBit, uint32_t emuButton)
         {
             MappedButton &b = settings.vbButtons[vbBit].Buttons[0];
-            if (!b.IsSet)
+            if (!b.IsSet && !b.Cleared())
             {
                 b.IsSet = true;
                 b.InputDevice = DeviceKeyboard;

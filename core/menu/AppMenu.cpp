@@ -615,6 +615,15 @@ void AppMenu::FocusContent()
         TargetPage()->SetFocused(true);
 }
 
+void AppMenu::ToggleOpen()
+{
+    // The menu is the only usable screen when there is no running game.
+    if (!m_open)
+        Show();
+    else if (m_resources.emulator && m_resources.emulator->HasGame())
+        Hide();
+}
+
 void AppMenu::BackFromPage()
 {
     if (m_resources.emulator && m_resources.emulator->HasGame())
@@ -922,7 +931,7 @@ void AppMenu::Update(uint32_t buttonStates[3], uint32_t lastButtonStates[3], flo
     uint32_t previousMenuStates[3] = {lastButtonStates[0], lastButtonStates[1], lastButtonStates[2]};
     if (m_resources.settings && !m_resources.settings->virtualBoyControllerMode &&
         m_resources.buttonMappingProfile != ButtonMappingProfile::Phone &&
-        !(m_currentPage && m_currentPage->Capturing()))
+        m_currentPage != &m_emulatorButtonMapPage && !(m_currentPage && m_currentPage->Capturing()))
     {
         const int devices = m_resources.buttonMappingProfile == ButtonMappingProfile::Vr ? 3 : 1;
         for (int d = 0; d < devices; ++d)
@@ -930,6 +939,15 @@ void AppMenu::Update(uint32_t buttonStates[3], uint32_t lastButtonStates[3], flo
             menuStates[d] = ButtonMapper::MapMenuXY(menuStates[d], m_resources.settings->menuXY, d);
             previousMenuStates[d] = ButtonMapper::MapMenuXY(previousMenuStates[d], m_resources.settings->menuXY, d);
         }
+    }
+    // Unmap is a physical controller shortcut here. A keyboard shortcut
+    // for Sort must not erase a binding. Keyboard clearing uses Esc in capture.
+    if (m_currentPage == &m_emulatorButtonMapPage &&
+        m_resources.buttonMappingProfile == ButtonMappingProfile::Desktop)
+    {
+        const auto x = ButtonMapper::ButtonMapping[ButtonMapper::EmuButton_X];
+        menuStates[ButtonMapper::DeviceRightTouch] &= ~x;
+        previousMenuStates[ButtonMapper::DeviceRightTouch] &= ~x;
     }
     if (m_open && m_sidebarFocus)
         m_sidebarMenu.Update(menuStates, previousMenuStates, deltaSeconds);

@@ -40,7 +40,9 @@ uint32_t TranslateToVBBitmask(const uint32_t buttonStates[3], const MappedButton
 const MappedButtons &MenuBindings(const MappedButtons (&mapping)[16], const MappedButtons (&general)[16])
 {
     const MappedButtons &own = mapping[MenuSlot];
-    return own.Buttons[0].IsSet || own.Buttons[1].IsSet ? own : general[MenuSlot];
+    for (const auto &binding : own.Buttons)
+        if (binding.IsSet || binding.Cleared()) return own;
+    return general[MenuSlot];
 }
 
 bool MenuButtonDown(const uint32_t buttonStates[3], const MappedButtons &menu)
@@ -57,7 +59,7 @@ void ApplyDefaultGamepadBindings(MappedButtons (&vbButtons)[16], bool byPosition
     auto setDefault = [&](uint32_t vbBit, uint32_t emuButton)
     {
         MappedButton &b = vbButtons[vbBit].Buttons[1];
-        if (!b.IsSet)
+        if (!b.IsSet && !b.Cleared())
         {
             b.IsSet = true;
             b.InputDevice = DeviceGamepad;

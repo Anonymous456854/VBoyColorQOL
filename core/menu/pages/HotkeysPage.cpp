@@ -39,6 +39,11 @@ void HotkeysPage::Init(UiRenderer &ui, const UiMenuResources &resources)
     {
         auto row = list->AddEntry(HotkeyActionName(static_cast<HotkeyAction>(i)), [this, i](MenuItem *) { StartCapture(i); },
                                   nullptr, nullptr, ActionIcon(static_cast<HotkeyAction>(i)));
+        if (static_cast<HotkeyAction>(i) == HotkeyAction::Menu)
+        {
+            row->rowHeight = 34.0f;
+            row->SetSubtitle("In a game, Start + Select also opens or closes the menu.");
+        }
         m_rows.push_back(row);
         m_rowIndex.push_back(index++);
     }

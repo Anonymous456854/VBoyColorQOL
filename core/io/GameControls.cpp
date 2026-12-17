@@ -51,7 +51,7 @@ bool GameControls::Load(Platform &platform, const std::string &game, ButtonMappe
     return true;
 }
 
-void GameControls::Save(Platform &platform, const std::string &game, const ButtonMapper::MappedButtons in[16], bool vbMode)
+bool GameControls::Save(Platform &platform, const std::string &game, const ButtonMapper::MappedButtons in[16], bool vbMode)
 {
     std::string text = std::string(kHeader) + " 1\n";
     char line[64];
@@ -59,11 +59,11 @@ void GameControls::Save(Platform &platform, const std::string &game, const Butto
         for (int slot = 0; slot < 2; ++slot)
         {
             const ButtonMapper::MappedButton &b = in[bit].Buttons[slot];
-            std::snprintf(line, sizeof(line), "%d %d %d %d %d\n", bit, slot, b.IsSet ? 1 : 0, b.IsSet ? b.InputDevice : 0,
+            std::snprintf(line, sizeof(line), "%d %d %d %d %d\n", bit, slot, b.IsSet ? 1 : 0, (b.IsSet || b.Cleared()) ? b.InputDevice : 0,
                           b.IsSet ? b.ButtonIndex : 0);
             text += line;
         }
-    platform.WriteRomsFile(FileOf(game, vbMode), true, text.data(), text.size());
+    return platform.WriteRomsFile(FileOf(game, vbMode), true, text.data(), text.size());
 }
 
 void GameControls::Forget(Platform &platform, const std::string &game, bool vbMode)

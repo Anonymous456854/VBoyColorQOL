@@ -9,7 +9,7 @@ This is the first public beta of VBoyColorQOL, version `v1.0.0-beta.12.5`. It is
 
 ## Development build 7 (dev branch)
 
-The devbuild12 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
+The devbuild13 Windows ZIP includes the manual US/JP region tags and custom display names from devbuilds 1–2. It adds optional Homebrew-last sorting, a 24-game Compact view, centered card titles and metadata, actual category/region filtering, controller-accessible header controls, and revised library selection rendering. It keeps the in-app beta.12.5 / v1.0.0 version. This is a test build, not a new published release. Back up your data before testing; older releases ignore region/name extension records and can drop them if they rewrite the metadata. Existing categories, scores and favorites retain their original format.
 
 In Settings > Library, **Homebrew games at end of library** (off by default) places Homebrew after other visible games for A–Z, US/JP and score sorts. The category filters show only their category; Homebrew itself and chronological Recents remain unaffected. This preference is stored separately in the desktop/VR settings (introduced in v34; older settings migrate automatically; back up before downgrading).
 
@@ -25,7 +25,7 @@ Settings v37 defaults to Automatic on upgrade. Desktop and VR save their choices
 
 Settings > Controls > Input tester highlights mapped Virtual Boy actions using the current game's override when present. Menu and the standard X, Y and Edit shortcuts have separate indicators. Hold the menu Back control (B or Escape) to return or select the footer. The game stays paused.
 
-Button mapping shows keyboard and controller symbols for Primary and Secondary. Either binding activates the action. X, Y and Edit accept desktop keys and controller shortcuts. Navigation and confirm/back controls remain reserved. Assigning a shortcut already in use swaps the bindings. Typing takes priority in text fields. Back up the preset folder before downgrading because older builds may reject new shortcut bindings. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
+Button mapping shows keyboard and controller symbols for Primary and Secondary. Either binding activates the action. Press Esc during desktop binding capture to clear just that slot. With a slot highlighted before capture, use the Unmap footer shortcut (X in Standard, L in VB mode). Reset mapping restores defaults. X, Y and Edit accept desktop keys and controller shortcuts. Navigation and confirm/back controls remain reserved. Assigning a shortcut already in use swaps the bindings. Typing takes priority in text fields. Back up the preset folder before downgrading because older builds may reject new shortcut bindings. Menu chords remain reserved. Standard Button mappings includes Edit (L3). Optional GLFW mappings in gamecontrollerdb.txt beside the executable load at startup. Connect with controls at rest.
 
 Back up settings and controller presets before upgrading. Settings v37 and preset format 3 include Edit. Older presets default to L3. Older builds may reject updated files.
 
@@ -55,7 +55,7 @@ The distribution target is Windows x64, including Meta Quest connected to a Wind
 - Original Virtual Boy controller support through the GPA adapter: both D-pads, A/B, L/R, Start/Select, raw joystick axes and hats, corrected physical A/B ordering and menu shortcuts.
 - Reversible Virtual Boy controller mode, with a first-use hardware warning and standard controller defaults. Each mode has independent saved gameplay mappings and desktop hotkeys; switching restores that mode’s settings.
 - Mode-dependent VR controller/laser toggle, offline emergency recovery, and less intrusive laser movement when navigating with buttons or sticks.
-- Start + Select menu chord consumes both buttons until release; a Select-only release opens Game details without conflicting with the chord.
+- Start + Select toggles the menu only when a game is loaded. The chord consumes both buttons until release; a Select-only release opens Game details without conflicting with the chord.
 - Four-column square-card library, compact six-row full-width List view, game details, typed 0–100 scores, categories, favorites, a direct sort picker, controller-accessible search and a separate ten-game Recents page. Sorting preserves the current screen position; returning from Game details follows the edited ROM.
 - Manual artwork takes priority over optional downloads. Generated title-screen artwork uses a dark matte with aspect-correct pixel scaling.
 - ROM-content-based score, category and favorite metadata. Renaming the ROM does not change its identity if the bytes are unchanged.

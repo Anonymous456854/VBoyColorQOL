@@ -24,7 +24,7 @@ public:
 
     // A game's own mapping into out[16]: false if it has none.
     static bool Load(Platform &platform, const std::string &game, ButtonMapper::MappedButtons out[16], bool vbMode = true);
-    static void Save(Platform &platform, const std::string &game, const ButtonMapper::MappedButtons in[16], bool vbMode = true);
+    static bool Save(Platform &platform, const std::string &game, const ButtonMapper::MappedButtons in[16], bool vbMode = true);
     // Back to the general mapping.
     static void Forget(Platform &platform, const std::string &game, bool vbMode = true);
 

@@ -318,6 +318,10 @@ void ControllerPresetsPage::Apply()
                     if (b.IsSet && b.InputDevice == ButtonMapper::DeviceGamepad && n < 2) merged.Buttons[n++] = b;
                 m_settings->vbButtons[i] = merged;
             }
+            // A snapshot describes the complete mapping. Empty slots in
+            // its existing file format are intentional, even after restart.
+            for (auto &b : m_settings->vbButtons[i].Buttons)
+                if (!b.IsSet) b = ButtonMapper::ClearedBinding;
         }
         for (int i = 0; i < 3; ++i)
         {
